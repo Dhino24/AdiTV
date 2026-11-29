@@ -25,9 +25,10 @@ if errorlevel 1 (echo Échec de la signature : créez le profil « ADITV » dans
 echo 3/3 Installation sur la TV...
 set "WGT="
 for %%f in ("%~dp0ADITV\*.wgt") do set "WGT=%%~nxf"
+if defined WGT if not "%WGT%"=="ADITV.wgt" (move /y "%~dp0ADITV\%WGT%" "%~dp0ADITV\ADITV.wgt" >nul & set "WGT=ADITV.wgt")
 if not defined WGT (echo Paquet .wgt introuvable dans %~dp0ADITV & pause & exit /b 1)
 call "%TZ%\tools\ide\bin\tizen.bat" install -n "%WGT%" -s %DEV% -- "%~dp0ADITV"
-if errorlevel 1 (echo Échec de l'installation. & pause & exit /b 1)
+if errorlevel 1 (echo Échec de l'installation. Envoyez une photo de cette fenêtre. & pause & exit /b 1)
 echo.
 echo ADI TV est installé : sur la TV, Accueil ^> Applications ^> ADI TV.
 pause

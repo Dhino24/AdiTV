@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://aditv.local/samsung" version="1.0.0" viewmodes="maximized">
-    <tizen:application id="AdItvSmTv.ADITV" package="AdItvSmTv" required_version="5.0"/>
+    <tizen:application id="AdItvSmTv1.ADITV" package="AdItvSmTv1" required_version="5.0"/>
     <content src="index.html"/>
-    <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
     <icon src="icon.png"/>
     <name>ADI TV</name>
     <description>ADI TV pour téléviseurs Samsung : votre abonnement IPTV (Xtream), films, séries et direct.</description>
@@ -13,5 +12,4 @@
     <tizen:privilege name="http://developer.samsung.com/privilege/avplay"/>
     <tizen:profile name="tv-samsung"/>
     <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
-    <tizen:metadata key="http://samsung.com/tv/metadata/use.preview" value="bg_service"/>
 </widget>
