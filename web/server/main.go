@@ -18,9 +18,9 @@ import (
 	"time"
 )
 
-var version = "1.0.0"
+var version = "1.1.0"
 
-const userAgent = "ADITV-Web/1.0"
+const userAgent = "ADITV-Web/1.1"
 
 //go:embed ui
 var uiFiles embed.FS

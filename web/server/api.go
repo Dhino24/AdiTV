@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -360,6 +361,62 @@ func (s *Server) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, map[string]bool{"ok": true, "on": autostartEnabled()})
 	}))
+	// Code TV (Multiplex composé par le PC pour la TV Samsung).
+	mux.Handle("GET /api/tvcode", s.authed(func(w http.ResponseWriter, r *http.Request) {
+		code, err := s.store.EnsureTVCode(false)
+		if err != nil {
+			jsonErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"code": code, "ffmpeg": ffmpegPath() != "", "addrs": lanURLs(r)})
+	}))
+	mux.Handle("POST /api/tvcode", s.authed(func(w http.ResponseWriter, r *http.Request) {
+		code, err := s.store.EnsureTVCode(true)
+		if err != nil {
+			jsonErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"code": code})
+	}))
+	// Vérification du code TV (réglage sur la TV), sans flux.
+	mux.HandleFunc("GET /api/tvcheck", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		ip := clientIP(r)
+		if s.auth.blocked(ip) {
+			jsonErr(w, 429, "Trop d'essais : réessayez dans 10 minutes.")
+			return
+		}
+		c, _, ok := s.store.Get()
+		if !ok || c.TVCode == "" || !same(r.URL.Query().Get("k"), c.TVCode) {
+			s.auth.fail(ip)
+			jsonErr(w, 403, "Code TV incorrect.")
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "ffmpeg": ffmpegPath() != "", "version": version})
+	})
+	// Mosaïque pour la TV : accès par le code TV (pas de session navigateur sur la TV), 5 essais faux / 10 min.
+	mux.HandleFunc("GET /mosaic/{a}/{file}", func(w http.ResponseWriter, r *http.Request) {
+		ip := clientIP(r)
+		if s.auth.blocked(ip) {
+			http.Error(w, "trop d'essais", http.StatusTooManyRequests)
+			return
+		}
+		c, _, ok := s.store.Get()
+		if !ok || c.TVCode == "" || !same(r.URL.Query().Get("k"), c.TVCode) {
+			s.auth.fail(ip)
+			http.Error(w, "code TV incorrect", http.StatusForbidden)
+			return
+		}
+		a := r.PathValue("a")
+		b, _, _ := strings.Cut(r.PathValue("file"), ".")
+		if !safeID(a) || !safeID(b) {
+			http.Error(w, "chaîne invalide", http.StatusBadRequest)
+			return
+		}
+		upA, _ := s.x.StreamURL("live", a, "ts")
+		upB, _ := s.x.StreamURL("live", b, "ts")
+		s.mosaic(w, r, upA, upB, r.URL.Query().Get("q") != "720")
+	})
 	mux.Handle("POST /api/refresh", s.authed(func(w http.ResponseWriter, r *http.Request) {
 		s.x.ClearCache()
 		writeJSON(w, map[string]bool{"ok": true})
@@ -413,6 +470,10 @@ func (s *Server) routes(mux *http.ServeMux) {
 		}
 		s.serveHLS(w, r, u)
 	}))
+}
+
+func same(a, b string) bool {
+	return len(a) == len(b) && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 
 func validKey(k string) bool {

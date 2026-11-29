@@ -247,3 +247,52 @@ func (s *Server) remux(w http.ResponseWriter, r *http.Request, upstream string, 
 	cancel()
 	_ = cmd.Wait()
 }
+
+// mosaic : deux chaînes du direct en une seule image (grand écran à gauche, petit à droite) et deux pistes audio
+// (1re = chaîne principale). Pour les TV qui ne lisent qu'une vidéo à la fois (Samsung) : le PC compose, la TV lit.
+func (s *Server) mosaic(w http.ResponseWriter, r *http.Request, upA, upB string, hd bool) {
+	ff := ffmpegPath()
+	if ff == "" {
+		http.Error(w, "Multiplex indisponible : installez ffmpeg sur le PC (voir le guide).", http.StatusNotImplemented)
+		return
+	}
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	W, H, mw, mh, sw, sh := 1920, 1080, 1280, 720, 640, 360
+	bitrate := "6M"
+	if !hd {
+		W, H, mw, mh, sw, sh = 1280, 720, 854, 480, 426, 240
+		bitrate = "3M"
+	}
+	top := (H - mh) / 2
+	filter := "[0:v]scale=" + strconv.Itoa(mw) + ":" + strconv.Itoa(mh) + ":force_original_aspect_ratio=decrease,pad=" + strconv.Itoa(mw) + ":" + strconv.Itoa(mh) + ":(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,pad=" +
+		strconv.Itoa(W) + ":" + strconv.Itoa(H) + ":0:" + strconv.Itoa(top) + ":black[m];" +
+		"[1:v]scale=" + strconv.Itoa(sw) + ":" + strconv.Itoa(sh) + ":force_original_aspect_ratio=decrease,pad=" + strconv.Itoa(sw) + ":" + strconv.Itoa(sh) + ":(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25[s];" +
+		"[m][s]overlay=" + strconv.Itoa(mw) + ":" + strconv.Itoa(top) + ":eof_action=pass[v]"
+	in := func(u string) []string {
+		return []string{"-user_agent", userAgent, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "4", "-thread_queue_size", "1024", "-i", u}
+	}
+	args := []string{"-hide_banner", "-loglevel", "error", "-fflags", "+genpts+discardcorrupt"}
+	args = append(args, in(upA)...)
+	args = append(args, in(upB)...)
+	args = append(args, "-filter_complex", filter, "-map", "[v]", "-map", "0:a:0?", "-map", "1:a:0?",
+		"-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", "4M", "-g", "50", "-pix_fmt", "yuv420p",
+		"-c:a", "aac", "-b:a", "128k", "-ac", "2", "-f", "mpegts", "pipe:1")
+	cmd := exec.CommandContext(ctx, ff, args...)
+	hideWindow(cmd)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		http.Error(w, "ffmpeg indisponible", http.StatusInternalServerError)
+		return
+	}
+	if err := cmd.Start(); err != nil {
+		http.Error(w, "ffmpeg ne démarre pas", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "video/mp2t")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(200)
+	_, _ = io.CopyBuffer(flushWriter{w}, stdout, make([]byte, 256<<10))
+	cancel()
+	_ = cmd.Wait()
+}

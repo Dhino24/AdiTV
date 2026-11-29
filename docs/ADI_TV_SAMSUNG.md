@@ -41,6 +41,16 @@ port 26101 → activez l'interrupteur de connexion. La TV apparaît dans la list
 ADI TV apparaît dans **Accueil → Applications** de la TV. Au premier lancement : adresse du serveur, identifiant et
 mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 
+## Multiplex avec image (1.4.1)
+
+La TV ne lit qu'une vidéo à la fois. Trois méthodes, essayées dans l'ordre (▲ pour changer pendant le Multiplex) :
+1. **Image composée par le PC** (recommandé, fonctionne sur toutes les Samsung) : ADI TV Web 1.1 sur le PC assemble les deux chaînes
+   (grand écran à gauche, petit à droite, scores dans le coin) ; le son suit l'écran principal. Il faut ffmpeg sur le PC.
+   Réglage : ADI TV Web → Réglages → « Multiplex sur la TV Samsung » donne le **code TV** ; sur la TV : Réglages → Multiplex →
+   adresse du PC (ex. `http://192.168.1.20:8790`) et code → « Enregistrer et tester ».
+2. **2e lecteur de la TV** (selon les modèles).
+3. **Score seul** à côté de l'image principale.
+
 ## Nouveautés 1.4 (étape 4)
 
 - **Profils** : « Qui regarde ? » au lancement dès qu'il y a 2 profils, avatar en haut à droite (OK pour changer). Reprises, Ma liste, favoris et dernière chaîne séparés. Réglages → Profils : renommer, supprimer.

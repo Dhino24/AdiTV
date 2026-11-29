@@ -18,6 +18,8 @@ type Config struct {
 	WebPassHash  string `json:"webPassHash"`
 	FootballKey  string `json:"-"`
 	FootballBlob string `json:"footballBlob,omitempty"`
+	// TVCode : code à 6 chiffres saisi sur la TV Samsung pour le Multiplex composé par le PC.
+	TVCode string `json:"tvCode,omitempty"`
 }
 
 type Store struct {
@@ -113,4 +115,20 @@ func (s *Store) Reset() error {
 		return nil
 	}
 	return err
+}
+
+// EnsureTVCode renvoie le code TV, en le créant (ou en le renouvelant si renew) au besoin.
+func (s *Store) EnsureTVCode(renew bool) (string, error) {
+	c, pass, ok := s.Get()
+	if !ok {
+		return "", errNotConfigured
+	}
+	if c.TVCode != "" && !renew {
+		return c.TVCode, nil
+	}
+	c.TVCode = randomDigits(6)
+	if err := s.Save(c, pass); err != nil {
+		return "", err
+	}
+	return c.TVCode, nil
 }

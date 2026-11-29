@@ -29,6 +29,16 @@ func randomHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
+func randomDigits(n int) string {
+	b := make([]byte, n)
+	_, _ = rand.Read(b)
+	out := make([]byte, n)
+	for i := range b {
+		out[i] = '0' + b[i]%10
+	}
+	return string(out)
+}
+
 func clientIP(r *http.Request) string {
 	h, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {

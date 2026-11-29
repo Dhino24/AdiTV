@@ -282,6 +282,8 @@ async function settings() {
   let health = ['var(--t3)', 'État non communiqué'];
   if (acc.exp) { const d = Math.floor((acc.exp - now) / 86400); health = d < 0 ? ['var(--err)', 'Abonnement expiré'] : d <= 7 ? ['var(--warn)', `Expire dans ${d} jour${d > 1 ? 's' : ''}`] : ['var(--ok)', `Actif · ${d} jours restants`]; }
   else if (acc.status && acc.status.toLowerCase() === 'active') health = ['var(--ok)', 'Actif'];
+  let tvc;
+  api('/api/tvcode').then(r => { tvc.textContent = 'Code TV : ' + r.code + '   ·   Adresse : ' + ((r.addrs || [])[0] || 'http://<adresse du PC>:8790') + (r.ffmpeg ? '' : '   ·   ⚠ installez ffmpeg sur le PC'); }).catch(e => { tvc.textContent = e.message; });
   const compat = el('input', { type: 'checkbox', id: 'cp' }); compat.checked = !!state.prefs.compat;
   compat.onchange = () => { state.prefs.compat = compat.checked; savePrefs(); };
   show(el('h1', { text: 'Réglages' }),
@@ -298,6 +300,10 @@ async function settings() {
       state.st.autostartSupported ? el('label', { style: 'display:flex;gap:10px;align-items:center' }, (() => { const c = el('input', { type: 'checkbox' }); c.checked = !!state.st.autostart;
         c.onchange = async () => { try { const r = await api('/api/autostart', { method: 'POST', body: { on: c.checked } }); state.st.autostart = r.on; } catch (e) { c.checked = !c.checked; alert(e.message); } }; return c; })(),
         'Lancer ADI TV Web au démarrage de Windows (sans fenêtre)') : null),
+    el('div', { class: 'panel', style: 'margin-top:16px' }, el('h2', { style: 'margin-top:0', text: 'Multiplex sur la TV Samsung' }),
+      el('p', { class: 'muted', text: 'Le PC assemble deux chaînes en une seule image pour l\'appli ADI TV de la Samsung (qui ne lit qu\'une vidéo à la fois). Sur la TV : Réglages → Multiplex, saisissez l\'adresse et le code ci-dessous.' }),
+      tvc = el('p', { class: 'sub', text: 'Chargement…' }),
+      el('button', { class: 'btn ghost small', text: 'Nouveau code', onclick: async () => { const r = await api('/api/tvcode', { method: 'POST' }); tvc.textContent = 'Code TV : ' + r.code; } })),
     el('div', { class: 'panel', style: 'margin-top:16px' }, el('h2', { style: 'margin-top:0', text: 'Lecture' }),
       el('label', { style: 'display:flex;gap:10px;align-items:center' }, compat, 'Toujours utiliser le mode compatible (conversion ffmpeg sur le PC)'),
       el('p', { class: state.st.ffmpeg ? 'ok' : 'warn', text: state.st.ffmpeg ? 'ffmpeg est installé sur le PC : le mode compatible est disponible (son Dolby/AC3, formats MKV/AVI).' : 'ffmpeg n\'est pas installé sur le PC : sans lui, certains films peuvent être muets (son Dolby) ou illisibles. Voir le guide.' }),

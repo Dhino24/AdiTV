@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.4.0';
+  var VERSION = '1.4.1';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -1168,6 +1168,28 @@
       el('div', { cls: 'field', text: 'Équipes suivies (séparées par des virgules) : alertes de but, « Mes équipes », Soir de match' }), teams);
   }
 
+  function mpxPanel() {
+    var url = el('input', { cls: 'inp f', type: 'url', value: load('mpxPc', ''), placeholder: 'Adresse d\'ADI TV Web sur le PC (ex. http://192.168.1.20:8790)', 'data-k': 'mpxurl' });
+    var code = el('input', { cls: 'inp f', type: 'text', value: load('mpxCode', ''), placeholder: 'Code TV (6 chiffres, Réglages d\'ADI TV Web)', 'data-k': 'mpxcode', style: 'margin-top:14px' });
+    url._ok = function () { url.focus(); }; code._ok = function () { code.focus(); };
+    var msg = el('p', { cls: load('mpxPc', '') ? 'ok' : 'muted', text: load('mpxPc', '') ? 'Multiplex par le PC configuré.' : 'Facultatif : votre TV n\'affiche qu\'une vidéo à la fois ; le PC peut assembler les deux chaînes en une image.' });
+    var btn = el('div', { cls: 'btn f', text: 'Enregistrer et tester', ok: function () {
+      var u = url.value.trim().replace(/\/+$/, ''), c = code.value.trim();
+      if (u && !/^https?:\/\//i.test(u)) u = 'http://' + u;
+      if (!u || !c) { save('mpxPc', ''); save('mpxCode', ''); msg.className = 'muted'; msg.textContent = 'Multiplex par le PC désactivé.'; return; }
+      msg.className = 'muted'; msg.textContent = 'Test…';
+      var x = new XMLHttpRequest(); x.open('GET', u + '/api/tvcheck?k=' + encodeURIComponent(c), true); x.timeout = 8000;
+      x.onload = function () {
+        var j = {}; try { j = JSON.parse(x.responseText); } catch (e) { }
+        if (x.status === 200) { save('mpxPc', u); save('mpxCode', c); msg.className = j.ffmpeg ? 'ok' : 'warn'; msg.textContent = j.ffmpeg ? 'C\'est bon : le Multiplex utilisera le PC.' : 'Code bon, mais installez ffmpeg sur le PC (winget install ffmpeg).'; }
+        else { msg.className = 'err'; msg.textContent = j.error || ('Refusé (HTTP ' + x.status + ')'); }
+      };
+      x.onerror = x.ontimeout = function () { msg.className = 'err'; msg.textContent = 'PC injoignable : ADI TV Web est-il lancé ? Même réseau ?'; };
+      x.send();
+    } });
+    return el('div', { cls: 'panel' }, el('h2', { text: 'Multiplex', style: 'margin-top:0' }), url, code, el('div', { style: 'margin-top:14px' }, btn), msg);
+  }
+
   function comfortPanel() {
     function cycle(label, store, values, labels, def) {
       var v = load(store, def), b = el('div', { cls: 'btn f' });
@@ -1233,6 +1255,7 @@
         footPanel(),
         startPanel(),
         comfortPanel(),
+        mpxPanel(),
         el('div', { cls: 'panel' }, el('h2', { text: 'Lecture', style: 'margin-top:0' }), fmtBtn,
           el('p', { cls: 'muted', text: 'MPEG-TS convient à la plupart des fournisseurs. Si une chaîne ne démarre pas, essayez HLS. Lecteur : ' + (HAS_AV ? 'lecteur natif Samsung (AVPlay)' : 'lecteur du navigateur (test)') + '.' })),
         el('div', { cls: 'panel' }, el('h2', { text: 'Catalogue et compte', style: 'margin-top:0' }),
@@ -1554,25 +1577,33 @@
     o._list = list; o._i = 0; if (list[0]) list[0].classList.add('focus');
     o.classList.remove('hidden');
   }
-  var M = null, mpxT = null, v2player = null;
+  var M = null, mpxT = null, av2 = null;
+  // Trois méthodes, dans l'ordre : mosaïque composée par le PC (ADI TV Web, fiable sur toutes les Samsung),
+  // 2e lecteur natif de la TV (AVPlayStore, selon les modèles), sinon le score seul à côté de l'image principale.
+  function mpxPc() { var u = load('mpxPc', ''), c = load('mpxCode', ''); return u && c ? { url: u.replace(/\/+$/, ''), code: c } : null; }
+  function mpxModes() { var m = []; if (mpxPc()) m.push('pc'); if (HAS_AV && webapis.avplaystore) m.push('dual'); m.push('score'); return m; }
   function rects() {
     if (M.focus) return [[0, 0, 1920, 1080], null];
+    if (M.mode === 'pc') return [[0, 180, 1280, 720], [1280, 180, 640, 360]];
     return [[40, 190, 1200, 675], [1280, 190, 600, 338]];
   }
   function startMultiplex(a, b, list) {
     closePlayerQuiet();
-    M = { ch: [a, b], active: 0, focus: false, director: true, manualAt: 0, list: list, fx: [null, null], totals: [null, null], flash: [null, null], v2fail: false };
+    M = { ch: [a, b], active: 0, focus: false, director: true, manualAt: 0, list: list, fx: [null, null], totals: [null, null], flash: [null, null], modes: mpxModes(), mi: 0 };
+    M.mode = M.modes[0];
     document.body.classList.add('playing', 'mpx'); document.documentElement.classList.add('playing');
     mpxOpen();
     mpxDirector();
   }
-  function v2stop() {
-    if (v2player) { try { v2player.pause(); v2player.unload(); v2player.detachMediaElement(); v2player.destroy(); } catch (e) { } v2player = null; }
-    var v = $('#mpx video'); if (v) { v.removeAttribute('src'); try { v.load(); } catch (e) { } }
+  function v2stop() { if (av2) { try { av2.stop(); av2.close(); } catch (e) { } av2 = null; } }
+  function nextMode(reason) {
+    if (M.mi >= M.modes.length - 1) return;
+    M.mi++; M.mode = M.modes[M.mi];
+    if (reason) toast(reason, 5000);
+    mpxOpen();
   }
   function mpxDraw() {
     var box = $('#mpx'), r = rects();
-    var keepV = box.querySelector('video');
     box.innerHTML = ''; box.classList.remove('hidden');
     [0, 1].forEach(function (i) {
       var isAct = i === M.active, rc = isAct ? r[0] : r[1];
@@ -1581,42 +1612,42 @@
       var w = el('div', { cls: 'win' + (isAct ? ' act' : ''), style: 'left:' + rc[0] + 'px;top:' + rc[1] + 'px;width:' + rc[2] + 'px;height:' + rc[3] + 'px' },
         M.focus ? null : el('div', { cls: 'lab' }, (isAct ? '🔊 ' : '') + (ch.display || ch.name), f ? el('span', { cls: 'msc', text: f.home.name.slice(0, 12) + ' ' + scoreTxt(f) + ' ' + f.away.name.slice(0, 12) }) : null),
         M.flash[i] ? el('div', { cls: 'flash', text: M.flash[i] }) : null);
-      if (!isAct) {
-        if (M.v2fail) add(w, el('div', { cls: 'noimg', text: 'Votre TV ne peut pas afficher une 2e image en même temps.\n' + (f ? f.home.name + '  ' + scoreTxt(f) + '  ' + f.away.name : 'Le réalisateur bascule le son et l\'image sur ce match à chaque but.') }));
-        else { var v = keepV || el('video', { muted: 'muted', autoplay: 'autoplay', playsinline: 'playsinline' }); v.muted = true; w.appendChild(v); }
-      }
+      if (!isAct && M.mode === 'score') add(w, el('div', { cls: 'noimg', text: 'Votre TV ne peut pas afficher une 2e image.\n' +
+        (f ? f.home.name + '  ' + scoreTxt(f) + '  ' + f.away.name + '\n' : '') + 'Pour la voir : Multiplex par le PC (Réglages → Multiplex).' }));
       box.appendChild(w);
     });
+    // Coin libre (sous le petit écran) : scores des deux matchs.
+    if (!M.focus && M.mode === 'pc') {
+      var sc = el('div', { style: 'position:absolute;left:1300px;top:580px;width:600px;font-size:24px;line-height:1.7' });
+      [0, 1].forEach(function (i) { var f = M.fx[i]; add(sc, el('div', { text: (M.ch[i].display || M.ch[i].name) + (f ? '  ·  ' + f.home.name + ' ' + scoreTxt(f) + ' ' + f.away.name + (FOOT.isLive(f) ? '  ' + (f.elapsed || '') + "'" : '') : '') })); });
+      box.appendChild(sc);
+    }
+    var modeTxt = { pc: 'image composée par le PC', dual: '2e lecteur de la TV', score: 'score seul' }[M.mode];
     add(box, el('div', { cls: 'mhint', text: M.focus ? 'OK : revenir aux 2 écrans  ·  Retour : quitter le Multiplex' :
-      '◀ ▶  changer d\'écran (son)   ·   OK  plein écran   ·   ▼  réalisateur : ' + (M.director ? 'activé' : 'désactivé') + '   ·   Retour  quitter' }));
+      '◀ ▶  changer d\'écran (son)   ·   OK  plein écran   ·   ▼  réalisateur : ' + (M.director ? 'activé' : 'désactivé') + '   ·   ▲  méthode : ' + modeTxt + '   ·   Retour  quitter' }));
   }
   function mpxOpen() {
     var r = rects(), act = M.ch[M.active], other = M.ch[1 - M.active], mine = M;
+    var sidA = act.variants ? act.variants[0] : act.id, sidB = other.variants ? other.variants[0] : other.id;
     v2stop();
     mpxDraw();
-    engine.open(streamUrl('live', act.variants ? act.variants[0] : act.id, load('liveFormat', 'ts')), 0, true, function (err) { if (M === mine) toast('Écran principal : lecture impossible (' + err + ').', 5000); }, r[0]);
-    if (M.focus || M.v2fail) return;
-    // 2e image : lecteur web de la TV (HLS), sinon MPEG-TS via mpegts.js ; refus → mode sans image.
-    var v = $('#mpx video'); if (!v) return;
-    var sid = other.variants ? other.variants[0] : other.id, triedTs = false;
-    function fail() {
-      if (M !== mine) return;
-      if (!triedTs && window.mpegts && mpegts.isSupported()) {
-        triedTs = true; v.onerror = null;
-        try {
-          v2player = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: streamUrl('live', sid, 'ts') }, { enableWorker: false, lazyLoad: false, liveBufferLatencyChasing: true });
-          v2player.attachMediaElement(v); v2player.load(); v2player.on(mpegts.Events.ERROR, function () { if (M === mine) { M.v2fail = true; v2stop(); mpxDraw(); } });
-          var pr = v.play(); if (pr && pr.catch) pr.catch(function () { });
-          return;
-        } catch (e) { /* MSE indisponible */ }
-      }
-      M.v2fail = true; v2stop(); mpxDraw();
+    if (M.mode === 'pc' && !M.focus) {
+      var pc = mpxPc();
+      engine.open(pc.url + '/mosaic/' + sidA + '/' + sidB + '.ts?k=' + encodeURIComponent(pc.code), 0, true, function (err) {
+        if (M === mine) nextMode('Multiplex par le PC indisponible (PC éteint, ADI TV Web arrêté ou ffmpeg absent) : autre méthode.');
+      }, [0, 0, 1920, 1080]);
+      return;
     }
-    v.onerror = fail;
-    v.src = streamUrl('live', sid, 'm3u8');
-    var pr2 = v.play(); if (pr2 && pr2.catch) pr2.catch(function () { });
-    // Aucune image au bout de 12 s : on passe à la méthode suivante.
-    setTimeout(function () { if (M === mine && !M.v2fail && v.readyState < 2 && !triedTs) fail(); }, 12000);
+    engine.open(streamUrl('live', sidA, load('liveFormat', 'ts')), 0, true, function (err) { if (M === mine) toast('Écran principal : lecture impossible (' + err + ').', 5000); }, r[0]);
+    if (M.focus || M.mode !== 'dual') return;
+    try {
+      av2 = webapis.avplaystore.getPlayer();
+      av2.open(streamUrl('live', sidB, load('liveFormat', 'ts')));
+      av2.setDisplayRect(r[1][0], r[1][1], r[1][2], r[1][3]);
+      av2.setListener({ onerror: function () { if (M === mine) { v2stop(); nextMode('Votre TV refuse un 2e lecteur : autre méthode.'); } }, onbufferingstart: function () { }, onbufferingcomplete: function () { },
+        oncurrentplaytime: function () { }, onstreamcompleted: function () { }, onevent: function () { }, onsubtitlechange: function () { }, ondrmevent: function () { } });
+      av2.prepareAsync(function () { try { av2.play(); } catch (e) { } }, function () { if (M === mine) { v2stop(); nextMode('Votre TV refuse un 2e lecteur : autre méthode.'); } });
+    } catch (e) { v2stop(); nextMode('Votre TV refuse un 2e lecteur : autre méthode.'); }
   }
   function mpxDirector() {
     clearTimeout(mpxT);
@@ -1664,6 +1695,7 @@
     }
     if (k === K.LEFT || k === K.RIGHT) { M.active = 1 - M.active; M.manualAt = Date.now(); mpxOpen(); }
     else if (k === K.ENTER) { M.focus = !M.focus; mpxOpen(); }
+    else if (k === K.UP) { M.mi = (M.mi + 1) % M.modes.length; M.mode = M.modes[M.mi]; mpxOpen(); toast('Multiplex : ' + { pc: 'image composée par le PC', dual: '2e lecteur de la TV', score: 'score seul' }[M.mode]); }
     else if (k === K.DOWN) { M.director = !M.director; mpxDraw(); toast('Réalisateur ' + (M.director ? 'activé : bascule automatique sur les buts' : 'désactivé')); }
   }
 

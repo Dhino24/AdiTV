@@ -40,6 +40,12 @@ Pour regarder en déplacement sans rien ouvrir sur Internet : installez **Tailsc
 téléphone, connectez-les au même compte, puis ouvrez `http://<nom-du-PC>:8790` (adresse Tailscale en 100.x.x.x).
 Ne redirigez **jamais** le port 8790 de votre box vers Internet.
 
+## Multiplex pour la TV Samsung
+
+La TV Samsung ne lit qu'une vidéo à la fois : ADI TV Web assemble les deux chaînes du Multiplex en une seule image
+(ffmpeg requis). Réglages → « Multiplex sur la TV Samsung » : code TV à 6 chiffres et adresse à saisir sur la TV.
+Compter un PC récent : deux flux décodés et une image 1080p encodée en direct.
+
 ## Ce qu'il faut savoir
 
 - **Connexions** : chaque appareil qui regarde utilise une connexion de votre abonnement. Si l'abonnement n'en autorise
