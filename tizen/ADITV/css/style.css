@@ -88,7 +88,7 @@ table.facts2 td { padding: 8px 30px 8px 0; font-size: 25px; } table.facts2 td:fi
 #osd.live #osd-bar, #osd.live #osd-pos, #osd.live #osd-dur { visibility: hidden; }
 #spinner { position: absolute; left: 920px; top: 500px; width: 80px; height: 80px; border-radius: 50%; border: 8px solid rgba(255,255,255,0.15); border-top-color: #22D3C5; z-index: 30; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-#toast { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); max-width: 1400px; background: rgba(16,28,40,0.96); border: 2px solid rgba(255,255,255,0.15);
+#toast { position: absolute; left: 50%; bottom: 290px; transform: translateX(-50%); max-width: 1400px; background: rgba(16,28,40,0.96); border: 2px solid rgba(255,255,255,0.15);
   border-radius: 18px; padding: 22px 36px; font-size: 26px; z-index: 40; text-align: center; }
 .empty { color: #7F93A6; font-size: 26px; margin: 20px 0; }
 .loading { color: #7F93A6; font-size: 28px; padding: 40px 0; }
@@ -136,3 +136,47 @@ header { background: linear-gradient(rgba(7,17,26,0.9) 0%, rgba(7,17,26,0) 100%)
 .hintcard { display: inline-block; padding: 20px 28px; border-radius: 16px; background: rgba(34,211,197,0.12); border: 2px solid rgba(34,211,197,0.4); color: #C3CED8; font-size: 22px; margin-top: 10px; }
 #yt { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 50; background: #000; }
 #yt iframe { width: 1920px; height: 1080px; border: 0; }
+
+/* ---------- 1.2 : ouverture, direct complet ---------- */
+#intro { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 100; background: #050505; overflow: hidden; }
+#intro .i-glow { position: absolute; left: 510px; top: 330px; width: 900px; height: 420px; background: radial-gradient(ellipse at center, rgba(255,255,255,0.06), rgba(255,255,255,0) 70%); opacity: 0; }
+#intro .i-floor { position: absolute; left: 640px; top: 760px; width: 640px; height: 18px; background: radial-gradient(ellipse at center, rgba(255,255,255,0.22), rgba(255,255,255,0) 70%); opacity: 0; }
+#intro .i-logo { position: absolute; left: 280px; top: 368px; width: 1360px; height: 344px; }
+#intro .i-logo img { position: absolute; left: 0; top: 0; width: 1360px; height: 344px; }
+#intro .i-play { transform-origin: 20% 70%; }
+.fam-h { color: #7F93A6; font-size: 18px; letter-spacing: 2px; text-transform: uppercase; margin: 18px 0 6px 20px; }
+.cat .cnt { float: right; color: #7F93A6; font-size: 20px; } .cat.focus .cnt { color: #07111A; }
+.ch .num { width: 52px; flex: none; color: #7F93A6; font-size: 22px; font-weight: 700; text-align: right; margin-right: 16px; }
+.ch.focus .num { color: #07111A; }
+.ch .cnow { font-size: 19px; color: #7F93A6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ch.focus .cnow { color: #1B2B3B; }
+.pbar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.15); margin: 12px 0; overflow: hidden; width: 420px; } .pbar i { display: block; height: 100%; background: #22D3C5; }
+/* bandeau de zapping */
+#zap { position: absolute; left: 80px; right: 80px; bottom: 60px; z-index: 22; display: flex; align-items: center; padding: 26px 34px; border-radius: 26px;
+  background: rgba(10,16,24,0.88); border: 2px solid rgba(255,255,255,0.08); }
+#zap .zlogo { width: 200px; height: 112px; flex: none; margin-right: 32px; background: center / contain no-repeat; border-radius: 12px; }
+#zap .znum { font-size: 54px; font-weight: 800; color: #22D3C5; margin-right: 28px; }
+#zap .zname { font-size: 38px; font-weight: 700; } #zap .znow { font-size: 26px; margin-top: 6px; } #zap .znext { font-size: 22px; color: #7F93A6; margin-top: 4px; }
+#zap .zhint { margin-left: auto; color: #7F93A6; font-size: 21px; text-align: right; line-height: 1.6; white-space: pre-line; flex: none; }
+/* options du lecteur */
+#opts { position: absolute; right: 0; top: 0; bottom: 0; width: 640px; z-index: 30; background: rgba(8,13,20,0.96); padding: 60px 46px; overflow: hidden; }
+#opts h2 { margin-top: 0; } #opts .oh { color: #7F93A6; font-size: 19px; letter-spacing: 2px; text-transform: uppercase; margin: 24px 0 8px; }
+.opt { padding: 14px 22px; border-radius: 14px; font-size: 25px; color: #C3CED8; }
+.opt.on:before { content: "✓  "; color: #22D3C5; } .opt.focus { background: #F4F7FA; color: #07111A; }
+#subs { position: absolute; left: 160px; right: 160px; bottom: 110px; z-index: 21; text-align: center; font-size: 42px; font-weight: 600; color: #fff;
+  text-shadow: 0 0 6px #000, 0 2px 4px #000, 0 0 2px #000; white-space: pre-line; }
+/* guide TV */
+.guide { position: absolute; left: 0; right: 0; top: 0; bottom: 0; padding: 10px 72px 0; }
+.g-head { display: flex; align-items: flex-end; margin-bottom: 10px; }
+.g-times { position: relative; height: 34px; margin-left: 300px; flex: 1; }
+.g-times span { position: absolute; top: 0; color: #7F93A6; font-size: 20px; font-weight: 600; }
+.g-rows { position: absolute; left: 72px; right: 72px; top: 150px; bottom: 30px; overflow: hidden; }
+.g-row { position: relative; height: 92px; margin-bottom: 8px; }
+.g-ch { position: absolute; left: 0; top: 0; width: 288px; height: 92px; display: flex; align-items: center; padding: 0 14px; border-radius: 14px; background: rgba(255,255,255,0.05); }
+.g-ch .logo { width: 90px; height: 54px; background: center / contain no-repeat; flex: none; margin-right: 14px; }
+.g-ch .cn { font-size: 21px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-prog { position: absolute; top: 0; height: 92px; padding: 12px 16px; border-radius: 12px; background: #101C28; border: 2px solid rgba(255,255,255,0.05); overflow: hidden; }
+.g-prog .gt { font-size: 21px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .g-prog .gh { font-size: 17px; color: #7F93A6; margin-top: 4px; white-space: nowrap; }
+.g-prog.live { background: #13293A; } .g-prog.focus { background: #F4F7FA; color: #07111A; } .g-prog.focus .gh { color: #1B2B3B; }
+.g-now { position: absolute; top: 140px; bottom: 30px; width: 3px; background: #FF6B57; z-index: 3; }
+.g-info { height: 120px; display: flex; flex-direction: column; justify-content: flex-end; margin-bottom: 6px; }
+.g-info .it { font-size: 34px; font-weight: 700; } .g-info .id { font-size: 21px; color: #C3CED8; max-height: 56px; overflow: hidden; max-width: 1400px; }

@@ -41,6 +41,19 @@ port 26101 → activez l'interrupteur de connexion. La TV apparaît dans la list
 ADI TV apparaît dans **Accueil → Applications** de la TV. Au premier lancement : adresse du serveur, identifiant et
 mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 
+## Nouveautés 1.2 (étape 2)
+
+- **Ouverture animée** (même logo, même son et même rythme que sur Fire TV) ; Réglages → Démarrage : image et son, image seule ou désactivée. Une touche la passe.
+- **Direct par familles** : Guide TV, Favoris, Canal+ Sport, Sport France, Cinéma, Divertissement, Info, Jeunesse, Documentaires, Sénégal, Afrique, Autres pays, puis les catégories du fournisseur. Numéros de chaîne, versions HD/FHD/4K regroupées.
+- **Guide TV en grille** (maintenant → +3 h 30), repère rouge « maintenant », OK pour regarder.
+- **Bandeau de zapping** : numéro, logo, programme en cours avec barre de progression, programme suivant.
+- **Options pendant la lecture** (direct : OK quand le bandeau est affiché ; films : ▼) : langue audio, sous-titres, favori, autre version de la chaîne, format TS/HLS.
+- **Secours automatique** : flux coupé ou bloqué plus de 15 s → autre version de la même chaîne, annoncée à l'écran.
+- **Démarrer sur la dernière chaîne** (Réglages → Démarrage).
+- **Sport en direct** sur l'accueil.
+- Bande-annonce lue dans ADI TV (Retour pour revenir à la fiche).
+- Impossible sur Samsung : décalage du son (le lecteur de la TV ne le permet pas ; réglage de synchronisation dans le menu Son de la TV), Multiplex.
+
 ## Clé TMDB (affiches, logos, Top 10)
 
 Réglages → « Affiches et informations (TMDB) » : OK sur le champ, tapez votre clé API TMDB (v3, 32 caractères) avec le clavier
