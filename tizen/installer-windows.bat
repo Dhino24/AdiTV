@@ -14,13 +14,19 @@ if "%TV%"=="" set /p "TV=Adresse IP de la TV Samsung (Paramètres > Général > 
 echo.
 echo 1/3 Connexion à la TV %TV%...
 "%TZ%\tools\sdb.exe" connect %TV%
-for /f "tokens=1" %%d in ('"%TZ%\tools\sdb.exe" devices ^| findstr /b "%TV%"') do set "DEV=%%d"
-if "%DEV%"=="" (echo TV introuvable : vérifiez le mode développeur et l'adresse IP du PC saisie sur la TV. & pause & exit /b 1)
+set "DEV=%TV%:26101"
+"%TZ%\tools\sdb.exe" devices | findstr /b /c:"%DEV%" >nul
+if errorlevel 1 (echo TV introuvable : vérifiez le mode développeur et l'adresse IP du PC saisie sur la TV. & pause & exit /b 1)
+echo TV connectée : %DEV%
 echo 2/3 Création du paquet signé (profil ADITV)...
+del /q "%~dp0ADITV\*.wgt" 2>nul
 call "%TZ%\tools\ide\bin\tizen.bat" package -t wgt -s ADITV -- "%~dp0ADITV"
 if errorlevel 1 (echo Échec de la signature : créez le profil « ADITV » dans Certificate Manager. & pause & exit /b 1)
 echo 3/3 Installation sur la TV...
-call "%TZ%\tools\ide\bin\tizen.bat" install -n ADITV.wgt -s %DEV% -- "%~dp0ADITV"
+set "WGT="
+for %%f in ("%~dp0ADITV\*.wgt") do set "WGT=%%~nxf"
+if not defined WGT (echo Paquet .wgt introuvable dans %~dp0ADITV & pause & exit /b 1)
+call "%TZ%\tools\ide\bin\tizen.bat" install -n "%WGT%" -s %DEV% -- "%~dp0ADITV"
 if errorlevel 1 (echo Échec de l'installation. & pause & exit /b 1)
 echo.
 echo ADI TV est installé : sur la TV, Accueil ^> Applications ^> ADI TV.
