@@ -131,15 +131,30 @@ var FOOT = (function () {
     var code = FD[league];
     if (!code) return Promise.reject(new Error('Classement non disponible pour cette compétition.'));
     if (!fdKey()) return Promise.reject(new Error('Ajoutez votre clé football-data.org dans Réglages.'));
-    var c = ls('st.' + league, null);
+    var c = ls('st2.' + league, null);
     if (c && Date.now() - c.at < 6 * 3600000) return Promise.resolve(c.rows);
-    return req('https://api.football-data.org/v4/competitions/' + code + '/standings', { 'X-Auth-Token': fdKey() }).then(function (j) {
+    var H = { 'X-Auth-Token': fdKey() }, base = 'https://api.football-data.org/v4/competitions/' + code;
+    return req(base + '/standings', H).then(function (j) {
       var rows = [];
       (j.standings || []).filter(function (t) { return (t.type || 'TOTAL') === 'TOTAL'; }).forEach(function (t) {
-        (t.table || []).forEach(function (o) { rows.push({ rank: o.position, team: (o.team && (o.team.shortName || o.team.name)) || '?', logo: o.team ? o.team.crest : '', pts: o.points, pl: o.playedGames,
-          w: o.won, d: o.draw, l: o.lost, gd: o.goalDifference, form: String(o.form || '').replace(/,/g, ''), group: t.group ? String(t.group).replace('GROUP_', 'Groupe ') : '' }); });
+        (t.table || []).forEach(function (o) { rows.push({ rank: o.position, id: o.team ? o.team.id : 0, team: (o.team && (o.team.shortName || o.team.name)) || '?', logo: o.team ? o.team.crest : '', pts: o.points, pl: o.playedGames,
+          w: o.won, d: o.draw, l: o.lost, gd: o.goalDifference, form: '', group: t.group ? String(t.group).replace('GROUP_', 'Groupe ') : '' }); });
       });
-      lsSet('st.' + league, { at: Date.now(), rows: rows });
+      // Forme (5 derniers matchs, du plus ancien au plus récent) calculée sur les résultats : l'offre gratuite ne la donne pas.
+      return req(base + '/matches?status=FINISHED', H).then(function (m) {
+        var by = {};
+        (m.matches || []).slice().sort(function (a, b) { return a.utcDate < b.utcDate ? -1 : 1; }).forEach(function (x) {
+          var ft = x.score && x.score.fullTime, h = x.homeTeam && x.homeTeam.id, a = x.awayTeam && x.awayTeam.id;
+          if (!ft || ft.home == null || ft.away == null || !h || !a) return;
+          var r = ft.home > ft.away ? 'WL' : ft.home < ft.away ? 'LW' : 'DD';
+          (by[h] = by[h] || []).push({ r: r[0], vs: x.awayTeam.shortName || x.awayTeam.name || '', s: ft.home + '-' + ft.away, home: true });
+          (by[a] = by[a] || []).push({ r: r[1], vs: x.homeTeam.shortName || x.homeTeam.name || '', s: ft.home + '-' + ft.away, home: false });
+        });
+        rows.forEach(function (o) { var f = (by[o.id] || []).slice(-5); o.form = f.map(function (e) { return e.r; }).join(''); o.last = f; });
+        return rows;
+      }, function () { return rows; });
+    }).then(function (rows) {
+      lsSet('st2.' + league, { at: Date.now(), rows: rows });
       return rows;
     }).catch(function (e) { if (c) return c.rows; throw e; });
   }

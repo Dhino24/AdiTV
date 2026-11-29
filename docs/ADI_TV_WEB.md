@@ -46,6 +46,14 @@ La TV Samsung ne lit qu'une vidéo à la fois : ADI TV Web assemble les deux cha
 (ffmpeg requis). Réglages → « Multiplex sur la TV Samsung » : code TV à 6 chiffres et adresse à saisir sur la TV.
 Compter un PC récent : deux flux décodés et une image 1080p encodée en direct.
 
+## Bandes-annonces pour la TV Samsung (1.2)
+
+La TV Samsung ne sait pas lire YouTube dans une appli. ADI TV Web récupère la vidéo de la bande-annonce avec **yt-dlp** et la transmet à la TV (protégé par le code TV).
+
+1. Dans une invite de commandes : `winget install yt-dlp`
+2. Relancez ADI TV Web. Sur la TV, Réglages → Multiplex → « Enregistrer et tester » doit indiquer « Bandes-annonces : OK ».
+3. Si YouTube change et que les bandes-annonces ne passent plus : `yt-dlp -U`.
+
 ## Ce qu'il faut savoir
 
 - **Connexions** : chaque appareil qui regarde utilise une connexion de votre abonnement. Si l'abonnement n'en autorise

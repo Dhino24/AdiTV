@@ -296,3 +296,56 @@ func (s *Server) mosaic(w http.ResponseWriter, r *http.Request, upA, upB string,
 	cancel()
 	_ = cmd.Wait()
 }
+
+// ---------- bandes-annonces pour la TV : adresse vidéo directe obtenue par yt-dlp, relayée par le PC ----------
+
+func ytdlpPath() string {
+	if exe, err := os.Executable(); err == nil {
+		for _, n := range []string{"yt-dlp.exe", "yt-dlp"} {
+			p := filepath.Join(filepath.Dir(exe), n)
+			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+				return p
+			}
+		}
+	}
+	if p, err := exec.LookPath("yt-dlp"); err == nil {
+		return p
+	}
+	return ""
+}
+
+type trailerCache struct {
+	mu sync.Mutex
+	m  map[string]hlsTok
+}
+
+var trailers = &trailerCache{m: map[string]hlsTok{}}
+
+func (s *Server) trailer(w http.ResponseWriter, r *http.Request, key string) {
+	yt := ytdlpPath()
+	if yt == "" {
+		http.Error(w, "Bandes-annonces : installez yt-dlp sur le PC (winget install yt-dlp).", http.StatusNotImplemented)
+		return
+	}
+	trailers.mu.Lock()
+	c, ok := trailers.m[key]
+	trailers.mu.Unlock()
+	if !ok || time.Since(c.at) > 90*time.Minute {
+		ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, yt, "-f", "best[ext=mp4][height<=1080][acodec!=none]/best[ext=mp4][acodec!=none]/best", "-g", "--no-warnings", "--no-playlist",
+			"https://www.youtube.com/watch?v="+key)
+		hideWindow(cmd)
+		outb, err := cmd.Output()
+		u := strings.TrimSpace(strings.SplitN(string(outb), "\n", 2)[0])
+		if err != nil || !strings.HasPrefix(u, "https://") {
+			http.Error(w, "Bande-annonce introuvable (yt-dlp à mettre à jour : yt-dlp -U).", http.StatusBadGateway)
+			return
+		}
+		c = hlsTok{u, time.Now()}
+		trailers.mu.Lock()
+		trailers.m[key] = c
+		trailers.mu.Unlock()
+	}
+	s.proxyStream(w, r, c.url, "mp4")
+}

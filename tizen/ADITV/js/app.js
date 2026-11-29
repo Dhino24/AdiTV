@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.4.1';
+  var VERSION = '1.5.0';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -125,9 +125,10 @@
     if (o.dur > 0 && o.pos / o.dur > 0.95) delete progress[o.key];
     else if (o.pos > 30000) { o.at = Date.now(); progress[o.key] = o; }
     save(pk('progress'), progress);
+    if (typeof updatePreview === 'function') updatePreview();
   }
   function resumeList() { return Object.keys(progress).map(function (k) { return progress[k]; }).sort(function (a, b) { return b.at - a.at; }).slice(0, 20); }
-  function toggle(map, name, key, val) { if (map[key]) delete map[key]; else { val.at = Date.now(); map[key] = val; } save(pk(name), map); return !!map[key]; }
+  function toggle(map, name, key, val) { if (map[key]) delete map[key]; else { val.at = Date.now(); map[key] = val; } save(pk(name), map); if (typeof updatePreview === 'function') updatePreview(); return !!map[key]; }
   function sorted(map) { return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.at - a.at; }); }
 
   // ---------------- navigation à la télécommande ----------------
@@ -322,13 +323,23 @@
     return box;
   }
 
-  // Bande-annonce : appli YouTube de la TV, sinon lecteur YouTube intégré (Retour pour fermer).
-  function openTrailer(key) {
-    // Lue dans ADI TV (le lien vers l'appli YouTube de la TV ouvre YouTube sans lancer la vidéo).
-    var yt = $('#yt'); yt.innerHTML = '';
-    yt.appendChild(el('iframe', { src: 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(key) + '?autoplay=1&rel=0&modestbranding=1&playsinline=1', allow: 'autoplay; fullscreen' }));
-    yt.classList.remove('hidden');
+  // Bande-annonce : le PC (ADI TV Web + yt-dlp) fournit la vidéo, lue par le lecteur de la TV.
+  // (L'appli YouTube s'ouvre sans la vidéo et le lecteur YouTube intégré est refusé par la TV.)
+  function openTrailer(key, title) {
+    var pc = mpxPc();
+    if (!pc) { toast('Bandes-annonces : renseignez l\'adresse du PC et le code TV dans Réglages → Multiplex (ADI TV Web), puis installez yt-dlp sur le PC.', 9000); return; }
+    saveNow();
+    P = { live: false, trailer: true, o: { kind: 'trailer', id: key }, key: 'trailer:' + key, title: 'Bande-annonce', sub: title || '', pos: 0, dur: 0 };
+    osd(true, 4000);
     toast('Bande-annonce · Retour pour revenir à la fiche', 3000);
+    var mine = P, u = pc.url + '/trailer/' + encodeURIComponent(key) + '.mp4?k=' + encodeURIComponent(pc.code);
+    engine.open(u, 0, false, function (err) {
+      if (P !== mine) return;
+      var x = new XMLHttpRequest(); x.open('GET', pc.url + '/api/tvcheck?k=' + encodeURIComponent(pc.code), true); x.timeout = 6000;
+      x.onload = function () { var j = {}; try { j = JSON.parse(x.responseText); } catch (e) { } toast(x.status !== 200 ? 'Bande-annonce : code TV refusé par le PC (Réglages → Multiplex).' : j.ytdlp === false ? 'Bande-annonce : installez yt-dlp sur le PC (winget install yt-dlp) puis relancez ADI TV Web.' : 'Bande-annonce indisponible (' + err + '). Sur le PC : yt-dlp -U', 8000); };
+      x.onerror = x.ontimeout = function () { toast('Bande-annonce : PC injoignable (ADI TV Web lancé ?).', 7000); };
+      x.send();
+    });
   }
   function closeTrailer() { var yt = $('#yt'); if (yt.classList.contains('hidden')) return false; yt.innerHTML = ''; yt.classList.add('hidden'); return true; }
 
@@ -568,7 +579,7 @@
       if (d.l) { var lg = el('img', { cls: 'dlogo', src: TMDB.img(d.l, 'w500') }); parts.title.parentNode.replaceChild(lg, parts.title); parts.title = lg; }
       if (d.o && (!parts.plot.textContent || parts.plot.textContent.length < 40)) parts.plot.textContent = d.o;
       if (d.r) add(parts.facts, el('span', { text: '★ ' + d.r.toFixed(1) + ' TMDB' }));
-      if (d.tr) add(parts.actions, el('div', { cls: 'btn f', text: '🎞  Bande-annonce', ok: function () { openTrailer(d.tr); } }));
+      if (d.tr) add(parts.actions, el('div', { cls: 'btn f', text: '🎞  Bande-annonce', ok: function () { openTrailer(d.tr, d.title || d.name || ''); } }));
       TMDB.credits(d.type, d.id).then(function (cast) {
         if (!cast.length || !parts.title.isConnected) return;
         add(parts.after, [el('h2', { text: 'Distribution' }), el('div', { cls: 'row cast' }, cast.map(function (c, i) {
@@ -720,6 +731,7 @@
         var g = groups[k].slice().sort(function (a, b) { return QPREF[a.q] - QPREF[b.q]; });
         var best = Object.assign({}, g[0]);
         best.variants = g.map(function (x) { return x.id; });
+        best.variantNames = g.map(function (x) { return x.name; });
         best.display = g[0].place.clean || g[0].name;
         if (!best.image) { var wi = g.filter(function (x) { return x.image; })[0]; if (wi) best.image = wi.image; }
         return best;
@@ -1024,6 +1036,18 @@
     return el('div', { cls: 'foot' }, el('div', { style: 'display:flex;align-items:baseline' }, el('h1', { text: 'FootAdi' }),
       el('div', { cls: 'muted', style: 'margin-left:auto;font-size:20px', text: q.remaining != null ? 'API-Football : ' + q.remaining + ' requêtes restantes aujourd\'hui' : '' })), chips, list, panel);
   };
+  // Forme : pastilles ✓ (victoire), = (nul), ✕ (défaite), du plus ancien au plus récent (souligné).
+  var FRM = { W: ['win', '<path d="M6 12.5l4 4 8-9" />'], D: ['draw', '<path d="M7 10h10M7 14h10" />'], L: ['loss', '<path d="M7.5 7.5l9 9M16.5 7.5l-9 9" />'] };
+  function formIcons(r) {
+    var f = String(r.form || '').slice(-5).split('').filter(function (c) { return FRM[c]; });
+    if (!f.length) return [el('span', { cls: 'muted', text: '—' })];
+    return f.map(function (c, i) {
+      var e = r.last && r.last[r.last.length - f.length + i], s = el('span', { cls: 'frm ' + FRM[c][0] + (i === f.length - 1 ? ' last' : '') });
+      s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">' + FRM[c][1] + '</svg>';
+      if (e) s.title = (e.home ? 'vs ' : '@ ') + e.vs + ' ' + e.s;
+      return s;
+    });
+  }
   SCREENS.standings = function (league) {
     league = parseInt(league, 10) || 61;
     var left = el('div', { cls: 'cats vs vlist', style: 'position:absolute;left:72px;top:150px;bottom:20px' }), right = el('div', { cls: 'vs vlist', style: 'position:absolute;left:480px;right:72px;top:150px;bottom:20px;overflow:hidden' });
@@ -1040,7 +1064,7 @@
           t.appendChild(el('tr', { cls: 'f', 'data-k': 'st' + r.rank + r.team, style: mine2 ? 'color:#22D3C5' : '' }, el('td', { text: String(r.rank) }), el('td', {}, el('span', { cls: 'crest', bg: r.logo }), r.team),
             el('td', { text: String(r.pl) }), el('td', { text: String(r.w) }), el('td', { text: String(r.d) }), el('td', { text: String(r.l) }),
             el('td', { text: (r.gd > 0 ? '+' : '') + r.gd }), el('td', { text: String(r.pts), style: 'font-weight:800' }),
-            el('td', {}, r.form.split('').slice(-5).map(function (c) { return el('span', { cls: 'frm', text: c === 'W' ? 'V' : c === 'L' ? 'D' : 'N', style: 'background:' + (c === 'W' ? '#26C281' : c === 'L' ? '#FF6B57' : '#F6D58A') }); }))));
+            el('td', { cls: 'frms' }, formIcons(r))));
         });
         add(right, t);
       }).catch(function (e) { right.innerHTML = ''; add(right, el('p', { cls: 'err', text: e.message })); });
@@ -1050,7 +1074,7 @@
       add(left, r);
     });
     setTimeout(function () { var r = left.querySelector('[data-k="lg' + league + '"]'); if (r) show(league, r); }, 0);
-    return el('div', { cls: 'foot' }, el('h1', { text: 'Classements' }), el('p', { cls: 'muted', text: 'Source : football-data.org · en bleu, vos équipes' }), left, right);
+    return el('div', { cls: 'foot' }, el('h1', { text: 'Classements' }), el('p', { cls: 'muted', text: 'Source : football-data.org · en bleu, vos équipes · Forme : 5 derniers matchs (✓ victoire, = nul, ✕ défaite), le plus récent souligné' }), left, right);
   };
   SCREENS.lineups = function (a) {
     var f = a.f, L = a.l, pitch = el('div', { cls: 'pitch' }, el('div', { cls: 'mid' }), el('div', { cls: 'circle' }));
@@ -1181,7 +1205,7 @@
       var x = new XMLHttpRequest(); x.open('GET', u + '/api/tvcheck?k=' + encodeURIComponent(c), true); x.timeout = 8000;
       x.onload = function () {
         var j = {}; try { j = JSON.parse(x.responseText); } catch (e) { }
-        if (x.status === 200) { save('mpxPc', u); save('mpxCode', c); msg.className = j.ffmpeg ? 'ok' : 'warn'; msg.textContent = j.ffmpeg ? 'C\'est bon : le Multiplex utilisera le PC.' : 'Code bon, mais installez ffmpeg sur le PC (winget install ffmpeg).'; }
+        if (x.status === 200) { save('mpxPc', u); save('mpxCode', c); msg.className = j.ffmpeg && j.ytdlp ? 'ok' : 'warn'; msg.textContent = (j.ffmpeg ? 'C\'est bon : le Multiplex utilisera le PC.' : 'Code bon, mais installez ffmpeg sur le PC (winget install ffmpeg).') + (j.ytdlp ? ' Bandes-annonces : OK.' : ' Pour les bandes-annonces : winget install yt-dlp.'); }
         else { msg.className = 'err'; msg.textContent = j.error || ('Refusé (HTTP ' + x.status + ')'); }
       };
       x.onerror = x.ontimeout = function () { msg.className = 'err'; msg.textContent = 'PC injoignable : ADI TV Web est-il lancé ? Même réseau ?'; };
@@ -1204,6 +1228,7 @@
       cycle('Thème', 'theme', ['cinema', 'oled', 'auto'], ['Cinéma (bleu nuit)', 'Nuit OLED (noir pur)', 'Automatique (OLED de 20 h à 7 h)'], 'cinema'),
       cycle('Écran de veille', 'saverMin', [5, 10, 3, 0], ['après 5 min', 'après 10 min', 'après 3 min', 'jamais'], 5),
       cycle('« Toujours là ? »', 'stillHours', [3, 4, 2, 0], ['après 3 h', 'après 4 h', 'après 2 h', 'jamais'], 3),
+      cycle('Réserve de lecture', 'turbo', [false, true], ['normale', 'renforcée (Turbo : moins de coupures, démarrage +1 à 2 s)'], false),
       city,
       el('p', { cls: 'muted', text: '« Toujours là ? » met la lecture en pause après ce temps sans télécommande, puis l\'arrête 2 min plus tard (connexion libérée). Météo : Open-Meteo, seul le nom de la ville est envoyé.' }));
   }
@@ -1364,9 +1389,9 @@
     clearTimeout(zapT); zapT = setTimeout(function () { z.classList.add('hidden'); }, 6000);
   }
   var engine = {
-    open: function (url, startMs, live, onErr, rect) {
+    open: function (url, startMs, live, onErr, rect, opts) {
       this.close();
-      rect = rect || [0, 0, 1920, 1080];
+      rect = rect || [0, 0, 1920, 1080]; opts = opts || {};
       document.body.classList.add('playing');
       document.documentElement.classList.add('playing');
       spinner(true);
@@ -1386,6 +1411,12 @@
             onsubtitlechange: function (duration, text) { showSub(text, duration); }
           });
           if (live) { try { av.setTimeoutForBuffering(15); } catch (e) { /* ancien firmware */ } }
+          // 4K : à signaler au lecteur Samsung avant la préparation, sinon lecture réduite ou refusée.
+          if (opts.uhd) { try { av.setStreamingProperty('SET_MODE_4K', 'TRUE'); } catch (e) { /* modèle non 4K */ } }
+          // Réserve renforcée (« Turbo ») : plus d'avance au démarrage et après une coupure.
+          if (load('turbo', false)) {
+            try { av.setBufferingParam('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', live ? 6 : 8); av.setBufferingParam('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', live ? 10 : 12); } catch (e) { /* non pris en charge */ }
+          }
           try { av.setSilentSubtitle(true); } catch (e) { /* pas de sous-titres */ }
           av.prepareAsync(function () {
             try { if (P) P.dur = av.getDuration() || 0; } catch (e) { /* direct */ }
@@ -1447,6 +1478,7 @@
     } else $('#osd-hint').textContent = (P.idx >= 0 ? (P.idx + 1) + ' / ' + P.list.length + '  ·  ' : '') + '▲ ▼ changer de chaîne  ·  ⏪ chaîne précédente';
   }
 
+  function isUhd(name) { return /(^|[^a-z0-9])(4k|uhd|2160p?)([^a-z0-9]|$)/i.test(String(name || '')); }
   var lastLive = null;
   function playLive(ch, list, famKey) {
     saveNow();
@@ -1472,13 +1504,14 @@
     $('#osd').classList.add('hidden');
     zapBanner();
     bufAt = 0;
+    var uhd = isUhd((P.ch.variantNames && P.ch.variantNames[P.vi]) || P.ch.name);
     engine.open(streamUrl('live', sid, f), 0, true, function (err) {
       if (P !== mine || P.fmt !== f || curStreamId() !== sid) return;
       if (retryN < 2) { retryN++; toast('La chaîne ne répond pas : nouvel essai (' + retryN + '/2)…'); setTimeout(function () { if (P === mine && curStreamId() === sid) startLive(); }, 2000 * retryN); return; }
       if (nextVariant('Flux coupé')) return;
       if (retryN === 2) { retryN++; P.fmt = f === 'ts' ? 'm3u8' : 'ts'; toast('Essai au format ' + (P.fmt === 'ts' ? 'MPEG-TS' : 'HLS') + '…'); startLive(); return; }
       toast('Lecture impossible (' + err + '). Trop de connexions simultanées ? Arrêtez la lecture sur un autre appareil.', 7000);
-    });
+    }, null, { uhd: uhd });
   }
   setInterval(function () {
     if (HAS_AV && (P || M)) { try { if (webapis.avplay.getState() === 'PLAYING' && !bufAt) spinner(false); } catch (e) { } }
@@ -1508,17 +1541,18 @@
     engine.open(streamUrl(o.kind === 'movie' ? 'movie' : 'series', o.id, o.ext || 'mp4'), startMs || 0, false, function (err) {
       if (P !== mine) return;
       toast('Lecture impossible (' + err + '). Le fournisseur refuse peut-être le flux (connexions simultanées ?).', 7000);
-    });
+    }, null, { uhd: isUhd(o.title) || isUhd(o.rawName) });
     clearInterval(saveT);
     saveT = setInterval(saveNow, 10000);
   }
   function saveNow() {
-    if (!P || P.live || !P.o) return;
+    if (!P || P.live || !P.o || P.trailer) return;
     var o = P.o;
     setProgress({ key: P.key, kind: o.kind, id: o.id, ext: o.ext, title: o.title, subtitle: o.subtitle || '', image: o.image || '', seriesId: o.seriesId || '', pos: P.pos || 0, dur: P.dur || 0, queue: null });
   }
   function onEnded() {
     if (!P || P.live) return;
+    if (P.trailer) { closePlayer(); return; }
     saveNow();
     var q = P.o.queue;
     if (q) {
@@ -1847,6 +1881,49 @@
     }).catch(function () { });
   }
 
+
+  // ---------------- tuiles de la barre d'accueil Samsung (Smart Hub Preview) ----------------
+  var previewT = null;
+  function updatePreview() {
+    clearTimeout(previewT);
+    previewT = setTimeout(function () {
+      var res = resumeList().filter(function (r) { return safeUrl(r.image); }).slice(0, 6);
+      var fv = sorted(favs).filter(function (c) { return safeUrl(c.image); }).slice(0, 8);
+      var sections = [];
+      if (res.length) sections.push({ title: 'Reprendre', tiles: res.map(function (r) {
+        return { title: TMDB.clean(r.title).title, subtitle: r.subtitle || ('reste ' + fmt(r.dur - r.pos)), image_ratio: '2by3', image_url: r.image,
+          action_data: JSON.stringify({ t: 'vod', key: r.key }), is_playable: true };
+      }) });
+      if (fv.length) sections.push({ title: 'Vos chaînes', tiles: fv.map(function (c) {
+        return { title: c.name, image_ratio: '16by9', image_url: c.image, action_data: JSON.stringify({ t: 'live', id: c.id }), is_playable: true };
+      }) });
+      var data = JSON.stringify({ sections: sections });
+      try { if (ON_TV) tizen.preference.setValue('preview', data); } catch (e) { }
+      try { if (HAS_AV && webapis.preview) webapis.preview.setPreviewData(data, function () { }, function () { }); } catch (e) { }
+    }, 3000);
+  }
+  // Ouverture depuis une tuile : reprise d'un film / épisode ou chaîne favorite.
+  function tileAction() {
+    if (!ON_TV) return null;
+    try {
+      var ac = tizen.application.getCurrentApplication().getRequestedAppControl();
+      var d = ac && ac.appControl && ac.appControl.data || [];
+      for (var i = 0; i < d.length; i++) if (d[i].key === 'PAYLOAD') { var v = JSON.parse(d[i].value[0]); return JSON.parse(v.values); }
+    } catch (e) { }
+    return null;
+  }
+  function runTile(a) {
+    if (!a) return false;
+    if (a.t === 'vod' && progress[a.key]) { playVod(progress[a.key], progress[a.key].pos); return true; }
+    if (a.t === 'live' && favs[a.id]) {
+      var c = favs[a.id];
+      liveIndex().then(function (idx) { playLive(idx.byId[a.id] || c, famList(idx, '__fav'), '__fav'); }).catch(function () { playLive(c, [c], '__fav'); });
+      return true;
+    }
+    return false;
+  }
+  window.addEventListener('appcontrol', function () { var a = tileAction(); if (a) { if (P) closePlayerQuiet(); runTile(a); } });
+
   // ---------------- clavier / télécommande ----------------
   document.addEventListener('keydown', function (ev) {
     var k = ev.keyCode;
@@ -1943,6 +2020,8 @@
     go(profiles.length > 1 ? 'profiles' : 'home');
     setTimeout(footWatch, 15000);
     setTimeout(checkHealth, 20000); setInterval(checkHealth, 12 * 3600000);
+    updatePreview();
+    if (runTile(tileAction())) return;
     var last = load(pk('lastLive'), null);
     if (load('startLast', false) && last && last.ch) {
       // Dernière chaîne : la liste de sa famille sert au zapping.

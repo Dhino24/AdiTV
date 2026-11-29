@@ -392,7 +392,27 @@ func (s *Server) routes(mux *http.ServeMux) {
 			jsonErr(w, 403, "Code TV incorrect.")
 			return
 		}
-		writeJSON(w, map[string]any{"ok": true, "ffmpeg": ffmpegPath() != "", "version": version})
+		writeJSON(w, map[string]any{"ok": true, "ffmpeg": ffmpegPath() != "", "ytdlp": ytdlpPath() != "", "version": version})
+	})
+	// Bande-annonce pour la TV (code TV) : vidéo YouTube relayée par le PC, lue par le lecteur de la TV.
+	mux.HandleFunc("GET /trailer/{key}", func(w http.ResponseWriter, r *http.Request) {
+		ip := clientIP(r)
+		if s.auth.blocked(ip) {
+			http.Error(w, "trop d'essais", http.StatusTooManyRequests)
+			return
+		}
+		c, _, ok := s.store.Get()
+		if !ok || c.TVCode == "" || !same(r.URL.Query().Get("k"), c.TVCode) {
+			s.auth.fail(ip)
+			http.Error(w, "code TV incorrect", http.StatusForbidden)
+			return
+		}
+		key := strings.TrimSuffix(r.PathValue("key"), ".mp4")
+		if len(key) < 6 || len(key) > 20 || strings.Trim(key, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != "" {
+			http.Error(w, "bande-annonce invalide", http.StatusBadRequest)
+			return
+		}
+		s.trailer(w, r, key)
 	})
 	// Mosaïque pour la TV : accès par le code TV (pas de session navigateur sur la TV), 5 essais faux / 10 min.
 	mux.HandleFunc("GET /mosaic/{a}/{file}", func(w http.ResponseWriter, r *http.Request) {

@@ -41,6 +41,16 @@ port 26101 → activez l'interrupteur de connexion. La TV apparaît dans la list
 ADI TV apparaît dans **Accueil → Applications** de la TV. Au premier lancement : adresse du serveur, identifiant et
 mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 
+## Nouveautés 1.5
+
+- **4K** : les films et chaînes « 4K / UHD » sont ouverts en mode 4K du lecteur Samsung.
+- **Réserve de lecture** (Réglages → Thème, veille et confort) : « renforcée » garde plus d'avance (moins de coupures, démarrage un peu plus lent).
+- **Tuiles de la barre d'accueil Samsung** : en survolant ADI TV dans la barre du bas, « Reprendre » et « Vos chaînes » apparaissent ; OK lance directement.
+- **Bandes-annonces** : lues dans ADI TV grâce au PC. Il faut ADI TV Web lancé, Réglages → Multiplex rempli (adresse + code TV), et **yt-dlp** installé sur le PC : `winget install yt-dlp` (puis relancer ADI TV Web). Si une bande-annonce ne marche plus un jour : `yt-dlp -U` sur le PC.
+- **Classements** : la forme (5 derniers matchs) s'affiche avec des pastilles ✓ / = / ✕, le plus récent souligné.
+- Corrections : ligne sélectionnée illisible en thème OLED noir ; affiches collées au bord gauche.
+- Si l'installation échoue après cette version, c'est le petit service des tuiles : prévenez-moi, il se retire facilement.
+
 ## Multiplex avec image (1.4.1)
 
 La TV ne lit qu'une vidéo à la fois. Trois méthodes, essayées dans l'ordre (▲ pour changer pendant le Multiplex) :
