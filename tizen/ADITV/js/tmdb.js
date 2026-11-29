@@ -139,5 +139,6 @@ var TMDB = (function () {
     });
   }
   return { clean: clean, searchKey: searchKey, similarity: similarity, match: match, cached: cached, credits: credits, trending: trending,
-    recommendations: recommendations, img: img, hasKey: function () { return !!key(); }, test: test, clearCache: function () { cache = {}; persist(); } };
+    recommendations: recommendations, img: img,
+    backdrops: function () { return Object.keys(cache).map(function (k) { return cache[k]; }).filter(function (v) { return v && v.b; }).map(function (v) { return { b: v.b, t: v.title }; }); }, hasKey: function () { return !!key(); }, test: test, clearCache: function () { cache = {}; persist(); } };
 })();

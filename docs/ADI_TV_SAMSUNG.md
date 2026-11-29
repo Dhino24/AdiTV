@@ -41,6 +41,17 @@ port 26101 → activez l'interrupteur de connexion. La TV apparaît dans la list
 ADI TV apparaît dans **Accueil → Applications** de la TV. Au premier lancement : adresse du serveur, identifiant et
 mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 
+## Nouveautés 1.4 (étape 4)
+
+- **Profils** : « Qui regarde ? » au lancement dès qu'il y a 2 profils, avatar en haut à droite (OK pour changer). Reprises, Ma liste, favoris et dernière chaîne séparés. Réglages → Profils : renommer, supprimer.
+- **Thème Nuit OLED** (noir pur) ou automatique de 20 h à 7 h : Réglages → Thème, veille et confort.
+- **Écran de veille** (3, 5 ou 10 min sans télécommande, hors lecture) : affiches en fondu, heure, date, météo de votre ville, prochain match de vos équipes. Une touche le ferme.
+- **« Toujours là ? »** : après 2, 3 ou 4 h sans télécommande pendant une lecture, pause et question ; sans réponse, arrêt 2 min plus tard (connexion libérée).
+- **Passer le générique** : pendant un épisode, ▼ → « Le générique commence ici », puis à la fin « se termine ici ». Ensuite, sur tous les épisodes de la série, « Passer le générique · OK ».
+- **Minuterie de veille** dans les options du lecteur (▼ en film, OK en direct).
+- **Santé de l'abonnement** : alerte une fois par jour à 7 jours de la fin, à l'expiration ou si le fournisseur suspend l'abonnement.
+- Correctifs : indicateur de chargement qui restait à l'écran pendant la lecture ; ◀ ▶ ne sautent plus vers le menu du haut.
+
 ## Nouveautés 1.3 (étape 3)
 
 - **FootAdi** (icône ballon dans le menu) : matchs d'hier à J+5 et « Mes équipes », compétitions et équipes suivies comme sur Fire TV ; pour chaque match : où le regarder dans l'abonnement (guide des chaînes de sport, sinon diffuseur habituel), « Me rappeler le match », buts, **compositions sur le terrain**, **classements** (football-data.org).

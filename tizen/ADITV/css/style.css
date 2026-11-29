@@ -235,3 +235,36 @@ header { background: linear-gradient(rgba(7,17,26,0.9) 0%, rgba(7,17,26,0) 100%)
 #mpx .flash { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); background: #FF6B57; color: #fff; font-weight: 800; font-size: 28px; padding: 10px 26px; border-radius: 40px; }
 #mpx .mhint { position: absolute; left: 60px; right: 60px; bottom: 40px; text-align: center; color: #C3CED8; font-size: 22px; }
 body.mpx #osd, body.mpx #zap { display: none !important; }
+
+/* ---------- 1.4 : profils, OLED, veille, générique ---------- */
+#avatar { margin-left: 0; margin-right: 26px; width: 58px; height: 58px; border-radius: 50%; font-size: 26px; font-weight: 800; color: #07111A; }
+#avatar.focus { transform: scale(1.12); box-shadow: 0 0 0 4px #F4F7FA; border-radius: 50%; }
+#clock { margin-left: 0; }
+#nav { margin-right: auto; margin-left: auto; }
+.prof { display: inline-block; vertical-align: top; width: 220px; margin: 0 26px 26px 0; text-align: center; }
+.prof .pa { width: 180px; height: 180px; margin: 0 auto 16px; border-radius: 50%; font-size: 80px; font-weight: 800; line-height: 180px; color: #07111A; transition: transform 0.15s; }
+.prof .pn { font-size: 28px; font-weight: 600; color: #C3CED8; }
+.prof.focus .pa { transform: scale(1.08); box-shadow: 0 0 0 6px #F4F7FA; } .prof.focus .pn { color: #F4F7FA; }
+.prof.add .pa { background: rgba(255,255,255,0.08); color: #C3CED8; }
+#skip { position: absolute; right: 80px; bottom: 170px; z-index: 25; background: #F4F7FA; color: #07111A; font-size: 26px; font-weight: 800; padding: 16px 30px; border-radius: 40px; }
+#still { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 80; background: rgba(3,5,8,0.75); display: flex; align-items: center; justify-content: center; }
+#still .box { width: 900px; padding: 50px; border-radius: 28px; background: rgba(16,28,40,0.96); text-align: center; }
+#still .btn { margin: 26px 10px 0; }
+#saver { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 95; background: #000; overflow: hidden; }
+.sv-img { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: center / cover no-repeat; opacity: 0; transition: opacity 1.6s; }
+.sv-img.on { opacity: 1; animation: kb 18s linear forwards; }
+@keyframes kb { from { transform: scale(1); } to { transform: scale(1.08); } }
+.sv-shade { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: linear-gradient(0deg, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0) 45%); }
+.sv-title { position: absolute; left: 80px; bottom: 70px; font-size: 36px; font-weight: 700; }
+.sv-clock { position: absolute; right: 80px; bottom: 60px; text-align: right; } .sv-h { font-size: 92px; font-weight: 700; } .sv-d { font-size: 28px; color: #C3CED8; }
+.sv-wx { position: absolute; right: 80px; top: 60px; text-align: right; font-size: 30px; } .sv-wx b { font-size: 64px; display: block; }
+.sv-match { position: absolute; left: 80px; top: 70px; font-size: 28px; font-weight: 700; background: rgba(0,0,0,0.45); padding: 14px 28px; border-radius: 40px; }
+.sv-match:empty, .sv-wx:empty { display: none; }
+/* Nuit OLED : noir pur */
+html.oled, html.oled body, html.oled #shell { background: #000 !important; }
+html.oled #bdshade { background: linear-gradient(90deg, #000 0%, rgba(0,0,0,0.85) 34%, rgba(0,0,0,0.3) 70%, rgba(0,0,0,0.1) 100%), linear-gradient(0deg, #000 0%, rgba(0,0,0,0.85) 40%, rgba(0,0,0,0) 70%); }
+html.oled header { background: linear-gradient(#000 0%, rgba(0,0,0,0) 100%); }
+html.oled .panel, html.oled .form, html.oled .foot .fp, html.oled #opts, html.oled #zap, html.oled #still .box { background: #0A0D11; }
+html.oled .card, html.oled .chip, html.oled .fx, html.oled .g-prog, html.oled .g-ch { background-color: #0A0D11; }
+html.oled #nav { background: rgba(255,255,255,0.05); }
+html.playing.oled, html.playing.oled body { background: transparent !important; }
