@@ -1,0 +1,2 @@
+mpegts.js 1.8.2 — Copyright xqq, Apache License 2.0 — https://github.com/xqq/mpegts.js
+hls.js 1.7.4 — Copyright Dailymotion and contributors, Apache License 2.0 — https://github.com/video-dev/hls.js

@@ -364,3 +364,9 @@ Recette sur la Stick (`docs/RECETTE.md`), puis corrections selon les retours d'A
 - Décalage du son : `DelayAudioProcessor` (Media3, retard seulement, sans effet en passthrough) / `MediaPlayer.audioDelay` (VLC, retard ou avance) ; mémorisé par contenu (EngineStore `d:`) ; valeur négative → VLC.
 - Passer le générique : début/fin marqués une fois par série (EngineStore `i:`), bouton « Passer le générique · OK » pendant la fenêtre.
 - Nouveautés : rangée « Nouveautés de la semaine » (films + séries ajoutés depuis 7 jours) et annonce des ajouts depuis la dernière visite.
+
+## ADI TV Web 1.0.0 (web/server, Go)
+- Programme unique pour un PC de la maison : proxy de l'API Xtream et des flux (Range, HLS réécrit avec jetons, mode compatible ffmpeg : son → AAC), interface SPA embarquée (accueil, films, séries, direct + programme en cours, recherche, Ma liste, réglages, lecteur mpegts.js / hls.js / natif).
+- Sécurité : accès fournisseur DPAPI (Windows), mot de passe web bcrypt + blocage 5 essais, cookie HttpOnly SameSite=Strict, configuration seulement depuis le PC (loopback), CSP stricte, aucune adresse de flux envoyée au navigateur.
+- Lancement au démarrage de Windows (script VBS dans Démarrage). Publication CI `.github/workflows/web.yml` → release `web-vX.Y.Z` non « latest » (les liens APK des Fire TV restent valides). Guide : docs/ADI_TV_WEB.md.
+- Tests : `go test ./...` (réécriture HLS, validation, blocage, reprise) ; e2e Playwright avec faux fournisseur (scratchpad, non versionné).

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07111A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="referrer" content="no-referrer">
+<title>ADI TV</title>
+<link rel="icon" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top" hidden>
+  <a href="#/" class="brand"><img src="logo.png" alt="ADI TV"></a>
+  <nav id="nav">
+    <a href="#/" data-r="home"><span class="ic">⌂</span>Accueil</a>
+    <a href="#/films" data-r="films"><span class="ic">🎬</span>Films</a>
+    <a href="#/series" data-r="series"><span class="ic">📺</span>Séries</a>
+    <a href="#/direct" data-r="direct"><span class="ic">●</span>Direct</a>
+    <a href="#/recherche" data-r="recherche"><span class="ic">⌕</span>Rechercher</a>
+    <a href="#/liste" data-r="liste"><span class="ic">★</span>Ma liste</a>
+    <a href="#/reglages" data-r="reglages"><span class="ic">⚙</span>Réglages</a>
+  </nav>
+</header>
+<main id="app"><div class="loading">Chargement…</div></main>
+<div id="player" hidden>
+  <video id="video" playsinline controls></video>
+  <div class="p-top">
+    <button id="p-close" class="p-btn" title="Fermer (Échap)">✕</button>
+    <div class="p-title"><div id="p-t"></div><div id="p-s"></div></div>
+    <div class="p-actions">
+      <button id="p-prev" class="p-btn" title="Chaîne précédente (↑)">▲</button>
+      <button id="p-next" class="p-btn" title="Chaîne suivante (↓)">▼</button>
+      <button id="p-back" class="p-btn" title="−30 s">−30</button>
+      <button id="p-fwd" class="p-btn" title="+30 s">+30</button>
+      <button id="p-compat" class="p-btn p-wide" title="Son AC3/Dolby ou format non lu : conversion par ffmpeg sur le PC">Pas de son ? Mode compatible</button>
+    </div>
+  </div>
+  <div id="p-msg" hidden></div>
+  <div id="p-nextup" hidden></div>
+</div>
+<div id="modal" hidden><div class="m-box"><button class="m-close" id="m-close">✕</button><div id="m-body"></div></div></div>
+<script src="mpegts.js"></script>
+<script src="hls.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
