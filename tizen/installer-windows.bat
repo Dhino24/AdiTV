@@ -4,9 +4,11 @@ rem Installe ADI TV sur la TV Samsung (mode développeur) avec Tizen Studio.
 rem Prérequis : Tizen Studio + extensions « TV Extensions » et « Samsung Certificate Extension »,
 rem profil de certificat Samsung nommé ADITV (Certificate Manager), TV en mode développeur.
 setlocal
-set "TZ=%USERPROFILE%\tizen-studio"
-if not exist "%TZ%\tools\sdb.exe" set "TZ=C:\tizen-studio"
-if not exist "%TZ%\tools\sdb.exe" (echo Tizen Studio introuvable. Modifiez TZ dans ce fichier. & pause & exit /b 1)
+set "TZ="
+for %%p in ("C:\tizen-studio" "C:\tizen" "C:\TizenStudio" "D:\tizen-studio" "D:\tizen" "%USERPROFILE%\tizen-studio") do if not defined TZ if exist "%%~p\tools\sdb.exe" set "TZ=%%~p"
+if not defined TZ set /p "TZ=Dossier d'installation de Tizen Studio (ex. C:\tizen) : "
+if not exist "%TZ%\tools\sdb.exe" (echo Tizen Studio introuvable dans %TZ%. & pause & exit /b 1)
+echo Tizen Studio : %TZ%
 set "TV=%~1"
 if "%TV%"=="" set /p "TV=Adresse IP de la TV Samsung (Paramètres > Général > Réseau > État du réseau) : "
 echo.
