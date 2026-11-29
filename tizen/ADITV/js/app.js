@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.3.0';
+  var VERSION = '1.3.1';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -124,6 +124,7 @@
   function focusables() { return Array.prototype.filter.call(document.querySelectorAll('#shell .f'), visible); }
   function setFocus(e, noScroll) {
     if (cur) cur.classList.remove('focus');
+    if (e && e.classList.contains('nv')) Array.prototype.forEach.call(document.querySelectorAll('.nv.focus'), function (n) { n.classList.remove('focus'); });
     cur = e;
     if (!e) return;
     e.classList.add('focus');
@@ -200,6 +201,8 @@
     var topNav = { home: 1, movies: 1, series: 1, live: 1, search: 1, list: 1, settings: 1 };
     $('#top').classList.toggle('hidden', s.name === 'login');
     Array.prototype.forEach.call(document.querySelectorAll('.nv'), function (n) { n.classList.toggle('sel', n.getAttribute('data-go') === s.name); });
+    // Aucune sélection fantôme : le menu du haut reste à l'écran d'un écran à l'autre.
+    Array.prototype.forEach.call(document.querySelectorAll('.focus'), function (e) { e.classList.remove('focus'); });
     cur = null;
     setBackdrop(null);
     show(el('div', { cls: 'loading', text: 'Chargement…' }));
@@ -471,11 +474,64 @@
       add(chips, first);
       cats.forEach(function (c) { var ch = el('div', { cls: 'chip f', text: c.name, 'data-k': 'c-' + c.id }); ch._ok = function () { pick(c.id, ch); }; add(chips, ch); });
       pick('', first);
-      return el('div', { cls: 'scroll vs' }, title, el('p', { cls: 'muted', text: 'Choisissez une catégorie puis OK.' }), chips, grid);
+      return el('div', { cls: 'scroll vs', style: 'padding-top:24px' }, title, el('p', { cls: 'muted', text: 'Choisissez une catégorie puis OK.' }), chips, grid);
     });
   }
-  SCREENS.movies = function () { return browse('movie'); };
-  SCREENS.series = function () { return browse('series'); };
+  SCREENS.browse = function (kind) { return browse(kind || 'movie'); };
+  SCREENS.movies = function () { return cinema('movie'); };
+  SCREENS.series = function () { return cinema('series'); };
+
+  // Films / Séries comme sur le Cube : visuel plein écran + Top 10, derniers ajouts, sorties de l'année, suggestions,
+  // puis « Parcourir par catégorie » pour tout le catalogue.
+  function cinema(kind) {
+    var label = kind === 'movie' ? 'films' : 'séries', tk = kind === 'movie' ? 'movie' : 'tv';
+    return recent(kind).catch(function () { return []; }).then(function (rec) {
+      var info = infoPanel(), rows = el('div', { cls: 'home-rows vs' }), slot = {};
+      function place(n, nodes) { var s0 = slot[n]; if (!s0) return; s0.innerHTML = ''; add(s0, nodes); }
+      ['top', 'recent', 'year', 'because', 'cats', 'hint'].forEach(function (n) { slot[n] = el('div'); rows.appendChild(slot[n]); });
+      var extra = kind === 'movie' ? 'Film' : 'Série';
+      place('recent', rowOf(kind === 'movie' ? 'Derniers films ajoutés' : 'Dernières séries ajoutées', rec, function (m) { return card(m, { info: info, extra: 'Nouveau' }); }));
+      if (rec[0]) info.show(rec.filter(function (m) { return m.image; })[0] || rec[0], 'À l\'affiche');
+      if (!TMDB.hasKey()) place('hint', el('div', { cls: 'hintcard f', text: 'Ajoutez votre clé TMDB (Réglages) pour le Top 10 et les visuels.', ok: function () { stack = []; go('settings'); } }));
+      catalogIndex().then(function (idx) {
+        var all = idx.all[kind === 'movie' ? 0 : 1], y = new Date().getFullYear(), seen = {};
+        var yr = all.filter(function (i) { var yy = i._year || parseInt(i.year, 10); return yy >= y - 1; })
+          .sort(function (a, b) { return (b._year || 0) - (a._year || 0) || b.added - a.added; })
+          .filter(function (i) { if (seen[i._key]) return false; seen[i._key] = 1; return true; }).slice(0, 30);
+        place('year', rowOf('Sorties ' + (y - 1) + ' – ' + y, yr, function (m) { return card(m, { info: info, extra: extra }); }));
+        if (TMDB.hasKey()) {
+          TMDB.trending(tk).then(function (list) {
+            var out = [], ids = {};
+            list.forEach(function (x) { if (out.length >= 10) return; var it = available(idx, kind, x); if (it && !ids[it.id]) { ids[it.id] = 1; out.push(it); } });
+            if (out.length >= 3) {
+              place('top', [el('h2', { text: 'Top 10 des ' + label + ' du moment' }), el('div', { cls: 'row' }, out.map(function (it, i) { return topCard(it, i + 1, info); }))]);
+              // Arrivée sur l'écran : le Top 10 d'abord.
+              if (cur && rows.contains(cur) && !cur.closest('[data-slot="top"]')) { var t0 = slot.top.querySelector('.f'); if (t0 && cur === rows.querySelector('.f.first')) setFocus(t0); }
+            }
+          }).catch(function () { });
+          var last = resumeList().filter(function (r) { return (r.kind === 'movie') === (kind === 'movie'); })[0];
+          if (last) {
+            var it0 = { kind: kind, id: kind === 'movie' ? last.id : last.seriesId, name: last.title };
+            TMDB.match(it0).then(function (d) {
+              if (!d) return;
+              return TMDB.recommendations(d.type, d.id).then(function (recs) {
+                var out = [], ids = {};
+                recs.forEach(function (x) { var it = available(idx, kind, x); if (it && !ids[it.id] && out.length < 15) { ids[it.id] = 1; out.push(it); } });
+                if (out.length) place('because', rowOf('Parce que vous avez regardé « ' + TMDB.clean(last.title).title + ' »', out, function (m) { return card(m, { info: info, extra: 'Suggestion' }); }));
+              });
+            }).catch(function () { });
+          }
+        }
+      });
+      categories(kind).then(function (cats) {
+        place('cats', [el('h2', { text: 'Parcourir par catégorie' }), el('div', { cls: 'row' }, [el('div', { cls: 'chip f', text: 'Tout le catalogue', ok: function () { go('browse', kind); } })]
+          .concat(cats.slice(0, 40).map(function (c) { return el('div', { cls: 'chip f', text: c.name, ok: function () { go('browse', kind); setTimeout(function () { var ch = app.querySelector('[data-k="c-' + c.id + '"]'); if (ch && ch._ok) { ch._ok(); setFocus(ch); } }, 400); } }); })))]);
+      }).catch(function () { });
+      slot.top.setAttribute('data-slot', 'top');
+      var firstCard = slot.recent.querySelector('.f'); if (firstCard) firstCard.classList.add('first');
+      return el('div', {}, info, rows);
+    });
+  }
 
   // Fiche : fond, logo-titre, résumé et note TMDB, bande-annonce, distribution avec photos.
   function enrichDetail(it, parts) {

@@ -120,7 +120,7 @@ header { background: linear-gradient(rgba(7,17,26,0.9) 0%, rgba(7,17,26,0) 100%)
 .home-info .plot { font-size: 24px; max-height: 106px; max-width: 900px; }
 .home-rows { position: absolute; left: 0; right: 0; top: 470px; bottom: 0; overflow: hidden; padding: 0 72px 60px; }
 .home-rows h2 { margin: 18px 0 4px; }
-.topc { display: inline-block; vertical-align: top; position: relative; width: 330px; height: 330px; margin-right: 22px; white-space: normal; }
+.topc { display: inline-block; vertical-align: top; position: relative; width: 330px; height: 390px; margin-right: 22px; white-space: normal; }
 .topc .n { position: absolute; left: 0; bottom: -18px; font-size: 270px; font-weight: 900; line-height: 1; color: #07111A; letter-spacing: -14px;
   text-shadow: -3px -3px 0 rgba(244,247,250,0.85), 3px -3px 0 rgba(244,247,250,0.85), -3px 3px 0 rgba(244,247,250,0.85), 3px 3px 0 rgba(244,247,250,0.85); }
 .topc .card { position: absolute; right: 0; top: 0; margin: 0; width: 200px; }
