@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -507,6 +507,7 @@
     open: function (url, startMs, live, onErr) {
       this.close();
       document.body.classList.add('playing');
+      document.documentElement.classList.add('playing');
       spinner(true);
       if (HAS_AV) {
         avEl.classList.add('on');
@@ -645,6 +646,7 @@
     engine.close(); P = null;
     osd(false); $('#toast').classList.add('hidden');
     document.body.classList.remove('playing');
+    document.documentElement.classList.remove('playing');
     render(true);
   }
 

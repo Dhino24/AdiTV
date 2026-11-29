@@ -3,7 +3,10 @@
 html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #07111A; color: #F4F7FA;
   font-family: "SamsungOne", "Samsung Sans", "Roboto", sans-serif; font-size: 26px; }
 .hidden { display: none !important; }
-#av, #vid { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #000; display: none; }
+/* AVPlay dessine la vidéo sur un plan matériel SOUS la page : pendant la lecture, la page doit être transparente. */
+#av { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: none; }
+#vid { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #000; display: none; }
+html.playing, html.playing body { background: transparent !important; }
 body.playing #av.on, body.playing #vid.on { display: block; }
 body.playing #shell { display: none; }
 #shell { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
