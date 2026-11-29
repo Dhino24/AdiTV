@@ -1,0 +1,67 @@
+# ADI TV pour TV Samsung (Tizen)
+
+Appli autonome pour téléviseurs Samsung sous Tizen 5.0 et plus (modèles 2019 et suivants, dont la QE55Q65R).
+Elle se connecte **directement** à votre abonnement (API Xtream), sans PC ni ADI TV Web, et utilise le **lecteur natif
+de la TV** (AVPlay) : direct, 4K HEVC et son Dolby lus nativement.
+
+Contenu : accueil (reprise, chaînes favorites, ajouts récents), films et séries par catégorie, fiches, saisons et
+épisodes (épisode suivant automatique), direct avec programme en cours et favoris, recherche, Ma liste, réglages
+(santé de l'abonnement, format du direct). Accès, reprises et listes restent sur la TV.
+
+## Installation (une seule fois, environ 20 minutes)
+
+Il faut le PC Windows avec **Tizen Studio**, sur le même réseau que la TV.
+
+### 1. Tizen Studio
+1. Ouvrez **Package Manager** (installé avec Tizen Studio).
+2. Onglet **Extension SDK** : installez **TV Extensions-5.0** (ou plus récent) et **Samsung Certificate Extension**.
+
+### 2. Mode développeur de la TV
+1. Sur la TV : **Accueil → Applications**.
+2. Avec la télécommande, tapez **1 2 3 4 5** : une fenêtre « Developer mode » s'ouvre.
+3. **Developer mode : On**, **Host PC IP** : l'adresse IP de votre PC (Windows : `ipconfig` → Adresse IPv4).
+4. Redémarrez la TV : maintenez le bouton marche/arrêt de la télécommande jusqu'à voir le logo Samsung.
+5. Notez l'adresse IP de la TV : **Paramètres → Général → Réseau → État du réseau → Paramètres IP**.
+
+### 3. Connecter la TV à Tizen Studio
+**Tools → Device Manager** → icône **+ (Remote Device Manager)** → **+** → nom « Samsung », adresse IP de la TV,
+port 26101 → activez l'interrupteur de connexion. La TV apparaît dans la liste.
+
+### 4. Certificat Samsung (pour signer l'appli)
+1. **Tools → Certificate Manager → +** → **Samsung** → **TV** → nom du profil : **ADITV** (exactement).
+2. Créez un **certificat auteur** (nom, mot de passe à retenir) puis connectez-vous avec votre **compte Samsung**.
+3. Créez le **certificat distributeur** : laissez « Privilege : Public » ; le **DUID** de la TV connectée est ajouté
+   automatiquement (sinon, ajoutez-le depuis Device Manager → clic droit sur la TV).
+
+### 5. Installer ADI TV
+- **Méthode simple** : double-cliquez sur `tizen/installer-windows.bat`, saisissez l'adresse IP de la TV.
+- **Ou dans Tizen Studio** : **File → Import → Tizen → Tizen Project** → dossier `tizen/ADITV` ;
+  clic droit sur le projet → **Run As → Tizen Web Application**.
+
+ADI TV apparaît dans **Accueil → Applications** de la TV. Au premier lancement : adresse du serveur, identifiant et
+mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
+
+## Télécommande
+
+| Touche | Menus | Lecteur film / série | Lecteur direct |
+|---|---|---|---|
+| ← → ↑ ↓ | se déplacer | ← → −/+ 10 s | ↑ ↓ chaîne précédente / suivante |
+| OK | ouvrir / valider | pause / lecture | infos de la chaîne |
+| ⏪ ⏩ | — | −/+ 30 s | ⏪ dernière chaîne regardée |
+| CH + / CH − | — | — | chaîne précédente / suivante |
+| Retour | écran précédent (2× sur l'accueil : quitter) | fermer (reprise enregistrée) | fermer |
+
+## Bon à savoir
+
+- **Mode développeur** : une appli installée ainsi reste sur la TV. Si Samsung la désactive après une mise à jour du
+  téléviseur, relancez simplement `installer-windows.bat`.
+- Le certificat distributeur est lié à **votre** TV (DUID) : pour une autre Samsung, ajoutez son DUID au certificat.
+- **Format du direct** (Réglages) : MPEG-TS par défaut ; si une chaîne ne démarre pas, ADI TV essaie seul le format
+  HLS, ou choisissez HLS par défaut.
+- Chaque TV qui regarde utilise une connexion de votre abonnement.
+- Pas encore dans la version Samsung : FootAdi, profils, guide TV en grille, Multiplex.
+
+## Mise à jour
+
+Pour une nouvelle version : récupérez le dossier `tizen/` à jour, puis relancez `installer-windows.bat`
+(reprises, listes et accès sont conservés).

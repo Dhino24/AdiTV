@@ -1,0 +1,14 @@
+ADI TV pour TV Samsung (Tizen) — installation
+=============================================
+Guide complet avec les étapes : docs/ADI_TV_SAMSUNG.md (dépôt ADI TV)
+
+1. TV : Applications, tapez 1 2 3 4 5 avec la télécommande → Mode développeur : ACTIVÉ,
+   IP de l'ordinateur hôte : l'adresse IP de votre PC → OK, puis redémarrez la TV
+   (maintenir le bouton marche/arrêt jusqu'au logo).
+2. Tizen Studio (PC) : Tools > Device Manager → « + » → adresse IP de la TV → connecter.
+3. Tools > Certificate Manager → « + » → Samsung → TV → nom du profil : ADITV
+   → créer le certificat auteur puis distributeur avec votre compte Samsung
+   (le numéro DUID de la TV connectée est ajouté automatiquement).
+4. Double-cliquez sur installer-windows.bat et saisissez l'adresse IP de la TV.
+   (ou dans Tizen Studio : File > Import > Tizen > Tizen Project → dossier ADITV,
+   puis clic droit sur le projet → Run As → Tizen Web Application)

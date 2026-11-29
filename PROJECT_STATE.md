@@ -373,3 +373,9 @@ Recette sur la Stick (`docs/RECETTE.md`), puis corrections selon les retours d'A
 
 ## 0.23.1
 - Correctif : ERROR_CODE_FAILED_RUNTIME_CHECK (0.23.0) — le processeur de décalage du son était partagé entre l'ancien lecteur (libéré en arrière-plan) et le nouveau ; désormais un processeur par lecteur (`AudioDelay.newProcessor()`), réglage global `AudioDelay.delayMs`. Filet : cette erreur Media3 bascule une fois sur VLC.
+
+## ADI TV Samsung 1.0.0 (tizen/ADITV, appli web Tizen 5.0+)
+- Autonome : API Xtream en direct depuis la TV (XHR, accès `<access origin="*">`), lecteur AVPlay (repli `<video>` pour les tests navigateur), navigation spatiale à la télécommande (rangées mémorisées), JS ES2017 sans syntaxe récente (Chromium 63), CSS sans `gap` flex ni `aspect-ratio`.
+- Écrans : connexion (clavier TV), accueil (vedette, reprise, favoris, ajouts récents en cache 6 h), films/séries par catégorie (pagination 140), fiches, saisons/épisodes (épisode suivant), direct (catégories → chaînes → aperçu + programme, favoris), recherche, Ma liste, réglages (santé, format TS/HLS).
+- Lecteur : ←/→ ±10 s, ⏪/⏩ ±30 s, OK pause, direct ↑/↓/CH±, ⏪ dernière chaîne ; 2 nouveaux essais puis bascule TS↔HLS ; arrêt en arrière-plan et reprise au retour.
+- Installation : `tizen/installer-windows.bat` (profil de certificat Samsung « ADITV ») ; guide docs/ADI_TV_SAMSUNG.md. Test e2e navigateur (scratchpad) : 20/20.
