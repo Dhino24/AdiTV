@@ -1,1 +1,1 @@
-Nouveau : santé de l'abonnement (alerte 7 jours avant la fin), chaîne précédente (touche ⏪ en direct), décalage du son par chaîne, « Passer le générique » des séries, et « Nouveautés de la semaine » avec annonce des films et séries ajoutés.
+Correction : « Lecture impossible (ERROR_CODE_FAILED_RUNTIME_CHECK) » au zapping et à l'ouverture des chaînes depuis la 0.23.0.

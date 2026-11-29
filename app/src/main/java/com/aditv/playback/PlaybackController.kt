@@ -75,7 +75,7 @@ class PlaybackController(private val context: Context, private val streamClient:
                     androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                        .setAudioProcessors(arrayOf(com.aditv.playback.engine.AudioDelay.processor))
+                        .setAudioProcessors(arrayOf(com.aditv.playback.engine.AudioDelay.newProcessor()))
                         .build()
             }.setEnableDecoderFallback(true))
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))

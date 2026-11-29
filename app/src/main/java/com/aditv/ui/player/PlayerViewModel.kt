@@ -125,6 +125,15 @@ class PlayerViewModel(
                 play(r, resumeAtMs = pos, kind = EngineKind.VLC)
                 return
             }
+            // Erreur interne de Media3 (ERROR_CODE_FAILED_RUNTIME_CHECK…) : filet de sécurité, une bascule vers VLC.
+            if (current == EngineKind.MEDIA3 && !fellBack && message.contains("RUNTIME_CHECK")) {
+                fellBack = true
+                engineNote = "Erreur interne du moteur Media3 : bascule automatique vers VLC."
+                val r = request ?: return
+                val pos = engine?.positionMs?.takeIf { !r.isLive && it > 0 } ?: r.startPositionMs
+                play(r, resumeAtMs = pos, kind = EngineKind.VLC)
+                return
+            }
             // Serveur qui limite les connexions (HTTP 458, 429, 509, 503) : l'ancienne connexion (aperçu, chaîne précédente)
             // met souvent quelques secondes à se libérer → jusqu'à 3 nouveaux essais automatiques (2 s, 4 s, 6 s).
             if (com.aditv.playback.PlaybackErrors.serverBusy(message) && busyRetries < 3) {
@@ -186,7 +195,7 @@ class PlayerViewModel(
         val delay = store.audioDelayFor(choiceKey)
         // Son à avancer : seul VLC sait le faire.
         val k = kind ?: if (delay < 0) EngineKind.VLC else EnginePolicy.initial(engineChoice)
-        com.aditv.playback.engine.AudioDelay.processor.delayMs = delay.coerceAtLeast(0)
+        com.aditv.playback.engine.AudioDelay.delayMs = delay.coerceAtLeast(0)
         val e = c.playback.openEngine(effective, trackPrefs(currentItem?.lang), k, BufferPolicy(turbo), events)
         engine = e
         audioDelayMs = delay

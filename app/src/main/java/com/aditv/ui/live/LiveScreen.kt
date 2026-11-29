@@ -335,6 +335,7 @@ private fun LiveBackground(channel: CatalogCard, session: Session.Active) {
         val item = c.db.catalog().observeItem(channel.id).first() ?: return@LaunchedEffect
         val url = runCatching { session.adapter.streamUrl(com.aditv.data.provider.StreamTarget.Live(item.providerId)) }.getOrNull() ?: return@LaunchedEffect
         val req = com.aditv.playback.PlaybackRequest(url, item.title, "APERÇU", true, null, null, "LIVE", null)
+        com.aditv.playback.engine.AudioDelay.delayMs = 0 // aperçu : jamais de décalage
         val p = c.playback.open(req, com.aditv.playback.PlaybackController.TrackPrefs(listOf("fr"), false, 2, false))
         p.volume = 0f
         p.addListener(object : androidx.media3.common.Player.Listener {

@@ -14,7 +14,6 @@ import java.nio.ByteBuffer
  */
 @OptIn(UnstableApi::class)
 class DelayAudioProcessor : BaseAudioProcessor() {
-    @Volatile var delayMs: Int = 0
     private var appliedFrames = 0L
 
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat =
@@ -24,7 +23,7 @@ class DelayAudioProcessor : BaseAudioProcessor() {
         val fmt = inputAudioFormat
         val frameBytes = fmt.bytesPerFrame
         if (frameBytes <= 0) { replaceOutputBuffer(inputBuffer.remaining()).put(inputBuffer).flip(); return }
-        val target = delayMs.coerceAtLeast(0).toLong() * fmt.sampleRate / 1000
+        val target = AudioDelay.delayMs.coerceAtLeast(0).toLong() * fmt.sampleRate / 1000
         var diff = target - appliedFrames
         if (diff < 0) {
             val dropFrames = minOf(-diff, (inputBuffer.remaining() / frameBytes).toLong())
@@ -46,9 +45,14 @@ class DelayAudioProcessor : BaseAudioProcessor() {
     override fun onReset() { appliedFrames = 0 }
 }
 
-/** Un seul lecteur Media3 à la fois : un seul processeur partagé, réglé à chaque ouverture. */
+/**
+ * Réglage courant du décalage. Un processeur NEUF par lecteur : l'ancien lecteur se libère en arrière-plan pendant que
+ * le nouveau démarre (zapping, aperçu → plein écran) ; un processeur partagé entre les deux faisait échouer Media3
+ * (ERROR_CODE_FAILED_RUNTIME_CHECK, 0.23.0).
+ */
 object AudioDelay {
-    val processor = DelayAudioProcessor()
+    @Volatile var delayMs: Int = 0
+    fun newProcessor() = DelayAudioProcessor()
     /** Valeurs proposées (ms). Négatif = son avancé (VLC). */
     val STEPS = listOf(-300, -200, -100, 0, 100, 200, 300, 500, 800)
     fun label(ms: Int) = when { ms == 0 -> "Aucun"; ms > 0 -> "Son retardé de $ms ms"; else -> "Son avancé de ${-ms} ms" }

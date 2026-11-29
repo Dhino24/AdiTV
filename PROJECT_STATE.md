@@ -370,3 +370,6 @@ Recette sur la Stick (`docs/RECETTE.md`), puis corrections selon les retours d'A
 - Sécurité : accès fournisseur DPAPI (Windows), mot de passe web bcrypt + blocage 5 essais, cookie HttpOnly SameSite=Strict, configuration seulement depuis le PC (loopback), CSP stricte, aucune adresse de flux envoyée au navigateur.
 - Lancement au démarrage de Windows (script VBS dans Démarrage). Publication CI `.github/workflows/web.yml` → release `web-vX.Y.Z` non « latest » (les liens APK des Fire TV restent valides). Guide : docs/ADI_TV_WEB.md.
 - Tests : `go test ./...` (réécriture HLS, validation, blocage, reprise) ; e2e Playwright avec faux fournisseur (scratchpad, non versionné).
+
+## 0.23.1
+- Correctif : ERROR_CODE_FAILED_RUNTIME_CHECK (0.23.0) — le processeur de décalage du son était partagé entre l'ancien lecteur (libéré en arrière-plan) et le nouveau ; désormais un processeur par lecteur (`AudioDelay.newProcessor()`), réglage global `AudioDelay.delayMs`. Filet : cette erreur Media3 bascule une fois sur VLC.

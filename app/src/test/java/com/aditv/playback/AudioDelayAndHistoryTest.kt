@@ -16,14 +16,15 @@ class AudioDelayAndHistoryTest {
     @Test fun delayInsertsSilenceThenDropsWhenReduced() {
         val p = DelayAudioProcessor()
         p.configure(AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT)); p.flush()
-        p.delayMs = 100 // 4 800 trames
+        com.aditv.playback.engine.AudioDelay.delayMs = 100 // 4 800 trames
         p.queueInput(pcm(480))
         val out = p.output
         assertEquals((480 + 4_800) * 4, out.remaining())
         assertEquals(0.toByte(), out.get(0))
-        p.delayMs = 0 // on retire le retard : 4 800 trames sautées
+        com.aditv.playback.engine.AudioDelay.delayMs = 0 // on retire le retard : 4 800 trames sautées
         p.queueInput(pcm(10_000))
         assertEquals((10_000 - 4_800) * 4, p.output.remaining())
+        com.aditv.playback.engine.AudioDelay.delayMs = 0
     }
 
     @Test fun previousChannelIgnoresVersionsOfTheSameChannel() {
