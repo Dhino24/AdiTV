@@ -93,3 +93,46 @@ table.facts2 td { padding: 8px 30px 8px 0; font-size: 25px; } table.facts2 td:fi
 .empty { color: #7F93A6; font-size: 26px; margin: 20px 0; }
 .loading { color: #7F93A6; font-size: 28px; padding: 40px 0; }
 .preview .btn { display: table; margin: 0 0 16px 0; }
+
+/* ---------- 1.1 : look du Cube ---------- */
+* { cursor: none !important; }
+#bd { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 0; }
+.bdl { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: center top / cover no-repeat; opacity: 0; transition: opacity 0.7s; }
+.bdl.on { opacity: 1; }
+#bdshade { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  background: linear-gradient(90deg, rgba(7,17,26,0.97) 0%, rgba(7,17,26,0.82) 34%, rgba(7,17,26,0.25) 70%, rgba(7,17,26,0.1) 100%),
+              linear-gradient(0deg, #07111A 0%, rgba(7,17,26,0.85) 40%, rgba(7,17,26,0) 70%); }
+header, main { z-index: 2; }
+header { background: linear-gradient(rgba(7,17,26,0.9) 0%, rgba(7,17,26,0) 100%); }
+#nav { margin: 0 auto; display: flex; padding: 8px 14px; border-radius: 40px; background: rgba(255,255,255,0.07); }
+.nv { position: relative; width: 64px; height: 64px; margin: 0 9px; padding: 0; border-radius: 16px; display: flex; align-items: center; justify-content: center; color: rgba(244,247,250,0.78); transition: transform 0.15s; }
+.nv .ic { width: 32px; height: 32px; display: block; }
+.nv .lb { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 21px; font-weight: 600; color: #F4F7FA; text-shadow: 0 2px 8px #000; display: none; }
+.nv.sel { background: rgba(255,255,255,0.16); color: #F4F7FA; box-shadow: none; border-radius: 16px; }
+.nv.sel:after { content: ""; position: absolute; bottom: 6px; left: 50%; margin-left: -4px; width: 8px; height: 8px; border-radius: 50%; background: #22D3C5; }
+.nv.focus { background: #F4F7FA; color: #07111A; transform: scale(1.14); border-radius: 16px; }
+.nv.focus .lb { display: block; } .nv.focus:after { display: none; }
+.home-info { position: absolute; left: 72px; top: 40px; width: 1000px; height: 430px; }
+.home-info .logo { max-width: 620px; max-height: 170px; display: block; margin-bottom: 18px; }
+.home-info h1 { font-size: 64px; margin: 0 0 14px; }
+.home-info .meta { font-size: 24px; color: #C3CED8; margin-bottom: 14px; }
+.home-info .meta b { color: #22D3C5; }
+.home-info .plot { font-size: 24px; max-height: 106px; max-width: 900px; }
+.home-rows { position: absolute; left: 0; right: 0; top: 470px; bottom: 0; overflow: hidden; padding: 0 72px 60px; }
+.home-rows h2 { margin: 18px 0 4px; }
+.topc { display: inline-block; vertical-align: top; position: relative; width: 330px; height: 330px; margin-right: 22px; white-space: normal; }
+.topc .n { position: absolute; left: 0; bottom: -18px; font-size: 270px; font-weight: 900; line-height: 1; color: #07111A; letter-spacing: -14px;
+  text-shadow: -3px -3px 0 rgba(244,247,250,0.85), 3px -3px 0 rgba(244,247,250,0.85), -3px 3px 0 rgba(244,247,250,0.85), 3px 3px 0 rgba(244,247,250,0.85); }
+.topc .card { position: absolute; right: 0; top: 0; margin: 0; width: 200px; }
+.topc .card .img { width: 200px; height: 300px; }
+.topc.focus .card { transform: scale(1.08); box-shadow: 0 0 0 4px #F4F7FA, 0 18px 40px rgba(0,0,0,0.7); }
+.card .img.poster { color: transparent; }
+.tag2 { display: inline-block; font-size: 17px; font-weight: 800; color: #07111A; background: #22D3C5; border-radius: 6px; padding: 1px 9px; margin-left: 10px; vertical-align: middle; }
+.cast .pc { display: inline-block; vertical-align: top; width: 150px; margin-right: 20px; text-align: center; white-space: normal; }
+.cast .ph { width: 120px; height: 120px; margin: 0 auto 10px; border-radius: 50%; background: #162433 center / cover; font-size: 34px; font-weight: 700; color: #7F93A6; line-height: 120px; }
+.cast .pn { font-size: 19px; font-weight: 600; } .cast .pr { font-size: 16px; color: #7F93A6; max-height: 40px; overflow: hidden; }
+.cast .pc.focus .ph { box-shadow: 0 0 0 4px #F4F7FA; } .cast .pc.focus { transform: scale(1.06); }
+.dlogo { max-width: 700px; max-height: 190px; display: block; margin: 4px 0 18px; }
+.hintcard { display: inline-block; padding: 20px 28px; border-radius: 16px; background: rgba(34,211,197,0.12); border: 2px solid rgba(34,211,197,0.4); color: #C3CED8; font-size: 22px; margin-top: 10px; }
+#yt { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 50; background: #000; }
+#yt iframe { width: 1920px; height: 1080px; border: 0; }

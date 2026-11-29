@@ -11,17 +11,10 @@
 <object id="av" type="application/avplayer"></object>
 <video id="vid" playsinline></video>
 <div id="shell">
+  <div id="bd"><div class="bdl" id="bd1"></div><div class="bdl" id="bd2"></div><div id="bdshade"></div></div>
   <header id="top" class="hidden">
     <img src="img/logo.png" class="brand" alt="ADI TV">
-    <nav id="nav">
-      <div class="nv f" data-go="home">Accueil</div>
-      <div class="nv f" data-go="movies">Films</div>
-      <div class="nv f" data-go="series">Séries</div>
-      <div class="nv f" data-go="live">Direct</div>
-      <div class="nv f" data-go="search">Rechercher</div>
-      <div class="nv f" data-go="list">Ma liste</div>
-      <div class="nv f" data-go="settings">Réglages</div>
-    </nav>
+    <nav id="nav"></nav>
     <div id="clock"></div>
   </header>
   <main id="app"></main>
@@ -35,6 +28,9 @@
 </div>
 <div id="spinner" class="hidden"></div>
 <div id="toast" class="hidden"></div>
+<div id="yt" class="hidden"></div>
+<script src="js/icons.js"></script>
+<script src="js/tmdb.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

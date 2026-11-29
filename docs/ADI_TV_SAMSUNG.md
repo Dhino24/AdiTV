@@ -4,7 +4,7 @@ Appli autonome pour téléviseurs Samsung sous Tizen 5.0 et plus (modèles 2019 
 Elle se connecte **directement** à votre abonnement (API Xtream), sans PC ni ADI TV Web, et utilise le **lecteur natif
 de la TV** (AVPlay) : direct, 4K HEVC et son Dolby lus nativement.
 
-Contenu : accueil (reprise, chaînes favorites, ajouts récents), films et séries par catégorie, fiches, saisons et
+Contenu (1.1) : look du Cube — menu à icônes, accueil avec visuel plein écran qui suit la sélection, logos des titres, Top 10 films et séries, Nouveautés de la semaine, « Parce que vous avez regardé », fiches TMDB (distribution avec photos, bande-annonce) ; accueil (reprise, chaînes favorites, ajouts récents), films et séries par catégorie, fiches, saisons et
 épisodes (épisode suivant automatique), direct avec programme en cours et favoris, recherche, Ma liste, réglages
 (santé de l'abonnement, format du direct). Accès, reprises et listes restent sur la TV.
 
@@ -40,6 +40,11 @@ port 26101 → activez l'interrupteur de connexion. La TV apparaît dans la list
 
 ADI TV apparaît dans **Accueil → Applications** de la TV. Au premier lancement : adresse du serveur, identifiant et
 mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
+
+## Clé TMDB (affiches, logos, Top 10)
+
+Réglages → « Affiches et informations (TMDB) » : OK sur le champ, tapez votre clé API TMDB (v3, 32 caractères) avec le clavier
+de la TV, puis « Enregistrer et tester ». Sans clé, l'appli fonctionne avec les images du fournisseur.
 
 ## Télécommande
 

@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.0.1';
+  var VERSION = '1.1.0';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -201,6 +201,7 @@
     $('#top').classList.toggle('hidden', s.name === 'login');
     Array.prototype.forEach.call(document.querySelectorAll('.nv'), function (n) { n.classList.toggle('sel', n.getAttribute('data-go') === s.name); });
     cur = null;
+    setBackdrop(null);
     show(el('div', { cls: 'loading', text: 'Chargement…' }));
     var fn = SCREENS[s.name];
     Promise.resolve(fn(s.arg)).then(function (nodes) {
@@ -215,16 +216,124 @@
       setFocus(app.querySelector('.f'));
     });
   }
-  Array.prototype.forEach.call(document.querySelectorAll('.nv'), function (n) { n._ok = function () { stack = []; go(n.getAttribute('data-go')); }; });
+  // Menu du haut : icônes (mêmes dessins que sur Fire TV), nom affiché sous l'icône sélectionnée.
+  [['search', 'Rechercher', 'search'], ['home', 'Accueil', 'home'], ['movies', 'Films', 'movies'], ['series', 'Séries', 'tv'], ['live', 'En direct', 'live'],
+    ['list', 'Ma liste', 'bookmark'], ['settings', 'Réglages', 'settings']].forEach(function (t) {
+    var n = el('div', { cls: 'nv f', 'data-go': t[0] }, el('span', { cls: 'ic' }), el('span', { cls: 'lb', text: t[1] }));
+    n.firstChild.innerHTML = ICONS[t[2]] || '';
+    n._ok = function () { stack = []; go(t[0]); };
+    $('#nav').appendChild(n);
+  });
+
+  // ---------- fond plein écran (suit la sélection, fondu enchaîné) ----------
+  var bdUrl = null, bdFlip = false, bdT = null;
+  function setBackdrop(url) {
+    url = safeUrl(url || '') || null;
+    if (url === bdUrl) return;
+    bdUrl = url;
+    clearTimeout(bdT);
+    bdT = setTimeout(function () {
+      var a = $('#bd1'), b = $('#bd2'), show = bdFlip ? a : b, hide = bdFlip ? b : a;
+      bdFlip = !bdFlip;
+      if (!url) { a.classList.remove('on'); b.classList.remove('on'); return; }
+      var im = new Image();
+      im.onload = function () { if (bdUrl !== url) return; show.style.backgroundImage = 'url("' + url + '")'; show.classList.add('on'); hide.classList.remove('on'); };
+      im.src = url;
+    }, 180);
+  }
+
+  // ---------- index du catalogue (disponibilité des titres TMDB, nouveautés) ----------
+  var indexP = null, indexAt = 0;
+  function catalogIndex() {
+    if (indexP && Date.now() - indexAt < 6 * 3600000) return indexP;
+    indexAt = Date.now();
+    indexP = Promise.all([items('movie', '').catch(function () { return []; }), items('series', '').catch(function () { return []; })]).then(function (r) {
+      var idx = { movie: {}, series: {}, all: r };
+      ['movie', 'series'].forEach(function (k, i) {
+        r[i].forEach(function (it) { var c = TMDB.clean(it.name); it._key = c.key; it._year = c.year; (idx[k][c.key] = idx[k][c.key] || []).push(it); });
+      });
+      return idx;
+    });
+    return indexP;
+  }
+  // Titre TMDB → élément du catalogue (titre ou titre original, année à ±1 près quand elle est connue).
+  function available(idx, kind, t) {
+    var y = parseInt(String(t.release_date || t.first_air_date || '').slice(0, 4), 10) || null;
+    var keys = [TMDB.searchKey(t.title || t.name), TMDB.searchKey(t.original_title || t.original_name)];
+    for (var i = 0; i < keys.length; i++) {
+      var l = idx[kind][keys[i]];
+      if (!l) continue;
+      var ok = l.filter(function (it) { return !y || !it._year || Math.abs(it._year - y) <= 1; });
+      if (ok.length) return ok[0];
+    }
+    return null;
+  }
+  // Carte : l'affiche TMDB remplace l'image du fournisseur dès qu'elle est connue.
+  function enrich(cardEl, it) {
+    if (!TMDB.hasKey() || (it.kind !== 'movie' && it.kind !== 'series')) return;
+    var apply = function (d) { if (!d) return; var t = cardEl.querySelector('.t'); if (t && d.title) t.textContent = d.title; if (!d.p) return; var im = cardEl.querySelector('.img'); if (im) { im.style.backgroundImage = 'url("' + TMDB.img(d.p, 'w342') + '")'; im.classList.add('poster'); } };
+    var c = TMDB.cached(it);
+    if (c) apply(c); else TMDB.match(it).then(apply);
+  }
+  // Panneau d'informations de l'accueil / des catalogues (titre ou logo, année, genre, note, résumé).
+  function infoPanel() {
+    var box = el('div', { cls: 'home-info' }), cur0 = null;
+    box.show = function (it, extra) {
+      cur0 = it;
+      var draw = function (d) {
+        if (cur0 !== it) return;
+        box.innerHTML = '';
+        if (d && d.l) add(box, el('img', { cls: 'logo', src: TMDB.img(d.l, 'w500') }));
+        else add(box, el('h1', { text: d && d.title ? d.title : TMDB.clean(it.name).title }));
+        var meta = [d && d.y || it.year, d && d.g, d && d.d ? Math.floor(d.d / 60) + ' h ' + (d.d % 60 < 10 ? '0' : '') + (d.d % 60) : '', d && d.r ? '★ ' + d.r.toFixed(1) : ''].filter(Boolean).join('  ·  ');
+        add(box, el('div', { cls: 'meta' }, extra ? el('b', { text: extra + (meta ? '   ' : '') }) : null, meta));
+        if (d && d.o) add(box, el('div', { cls: 'plot', text: d.o }));
+        setBackdrop(d && d.b ? TMDB.img(d.b, 'w1280') : null);
+      };
+      var c = (it.kind === 'movie' || it.kind === 'series') ? TMDB.cached(it) : null;
+      draw(c);
+      if (!c && TMDB.hasKey() && (it.kind === 'movie' || it.kind === 'series')) TMDB.match(it).then(draw);
+    };
+    return box;
+  }
+
+  // Bande-annonce : appli YouTube de la TV, sinon lecteur YouTube intégré (Retour pour fermer).
+  function openTrailer(key) {
+    var inApp = function () {
+      var yt = $('#yt'); yt.innerHTML = '';
+      yt.appendChild(el('iframe', { src: 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(key) + '?autoplay=1&rel=0', allow: 'autoplay; fullscreen' }));
+      yt.classList.remove('hidden');
+    };
+    if (ON_TV) {
+      try {
+        var data = new tizen.ApplicationControlData('PAYLOAD', [JSON.stringify({ values: 'v=' + key })]);
+        var ctl = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/view', null, null, null, [data]);
+        tizen.application.launchAppControl(ctl, '111299001912', function () { }, function () { inApp(); });
+        return;
+      } catch (e) { /* appli YouTube absente */ }
+    }
+    inApp();
+  }
+  function closeTrailer() { var yt = $('#yt'); if (yt.classList.contains('hidden')) return false; yt.innerHTML = ''; yt.classList.add('hidden'); return true; }
 
   function card(it, o) {
     o = o || {};
     var land = !!o.land;
     var meta = o.sub != null ? o.sub : [it.year, it.rating ? '★ ' + Number(it.rating).toFixed(1) : ''].filter(Boolean).join(' · ');
-    return el('div', { cls: 'card f' + (land ? ' land' : ''), 'data-k': (o.keyPrefix || '') + it.kind + it.id, ok: o.ok || function () { go(it.kind === 'movie' ? 'movie' : 'serie', it.id); } },
+    var c = el('div', { cls: 'card f' + (land ? ' land' : ''), 'data-k': (o.keyPrefix || '') + it.kind + it.id, ok: o.ok || function () { go(it.kind === 'movie' ? 'movie' : 'serie', it.id); },
+      onfocus: o.info ? function () { o.info.show(it, o.extra); } : null },
       el('div', { cls: 'img', bg: it.image }, it.image ? '' : it.name),
       o.progress != null ? el('div', { cls: 'bar' }, el('i', { style: 'width:' + Math.min(100, o.progress * 100) + '%' })) : null,
-      el('div', { cls: 't', text: it.name }), el('div', { cls: 's', text: meta }));
+      el('div', { cls: 't', text: (it.kind === 'movie' || it.kind === 'series') ? TMDB.clean(it.name).title : it.name }), el('div', { cls: 's', text: meta }));
+    if (!land) enrich(c, it);
+    return c;
+  }
+  // Top 10 : grand chiffre détouré + affiche.
+  function topCard(it, n, info) {
+    var inner = card(it, { info: info, extra: 'N° ' + n + ' cette semaine' });
+    inner.classList.remove('f');
+    var t = el('div', { cls: 'topc f', 'data-k': 'top' + it.kind + it.id, ok: inner._ok, onfocus: inner._focus }, el('div', { cls: 'n', text: String(n) }), inner);
+    return t;
   }
   function rowOf(title, list, mk) {
     if (!list || !list.length) return null;
@@ -261,23 +370,57 @@
   SCREENS.home = function () {
     return Promise.all([recent('movie').catch(function () { return []; }), recent('series').catch(function () { return []; })]).then(function (r) {
       var movies = r[0], series = r[1], res = resumeList(), fv = sorted(favs), wl = sorted(wlist);
-      var hero = movies.filter(function (m) { return m.image; })[0] || series.filter(function (m) { return m.image; })[0];
-      var nodes = [];
-      if (hero) nodes.push(el('div', { cls: 'hero' }, el('div', { cls: 'bg', bg: hero.image }), el('div', { cls: 'shade' }),
-        el('div', { cls: 'kicker', text: 'Ajouté récemment' }), el('h1', { text: hero.name }),
-        el('div', { cls: 'btn primary f first', 'data-k': 'hero', text: '▶  Voir la fiche', ok: function () { go(hero.kind === 'movie' ? 'movie' : 'serie', hero.id); } })));
-      nodes.push(rowOf('Reprendre la lecture', res, function (p) {
+      var info = infoPanel();
+      var rows = el('div', { cls: 'home-rows vs' });
+      var slot = {};
+      function place(name, nodes) { var s0 = slot[name]; if (!s0) return; s0.innerHTML = ''; add(s0, nodes); }
+      ['resume', 'top-movie', 'news', 'favs', 'because', 'top-series', 'recent-movie', 'recent-series', 'list', 'hint'].forEach(function (n) { slot[n] = el('div'); rows.appendChild(slot[n]); });
+      var feat = movies.filter(function (m) { return m.image; })[0] || series[0];
+      place('resume', rowOf('Reprendre la lecture', res, function (p) {
         return card({ kind: 'r', id: p.key, name: p.title, image: p.image }, { land: true, progress: p.dur ? p.pos / p.dur : 0,
-          sub: (p.subtitle ? p.subtitle + ' · ' : '') + 'reste ' + fmt(p.dur - p.pos), ok: function () { playVod(p, p.pos); } });
+          sub: (p.subtitle ? p.subtitle + ' · ' : '') + 'reste ' + fmt(p.dur - p.pos), ok: function () { playVod(p, p.pos); },
+          info: { show: function () { var it = { kind: p.kind === 'movie' ? 'movie' : 'series', id: p.kind === 'movie' ? p.id : p.seriesId, name: p.title }; info.show(it, 'Reprendre'); } } });
       }));
-      nodes.push(rowOf('Vos chaînes favorites', fv, function (c) {
-        return card({ kind: 'f', id: c.id, name: c.name, image: c.image }, { land: true, sub: 'En direct', ok: function () { playLive(c, fv); } });
+      place('favs', rowOf('Vos chaînes favorites', fv, function (c) {
+        return card({ kind: 'f', id: c.id, name: c.name, image: c.image }, { land: true, sub: 'En direct', ok: function () { playLive(c, fv); },
+          info: { show: function () { info.innerHTML = ''; add(info, [el('h1', { text: c.name }), el('div', { cls: 'meta' }, el('span', { cls: 'tag', text: 'EN DIRECT' }))]); setBackdrop(null); } } });
       }));
-      nodes.push(rowOf('Films ajoutés récemment', movies, function (m) { return card(m); }));
-      nodes.push(rowOf('Séries à suivre', series, function (m) { return card(m); }));
-      nodes.push(rowOf('Ma liste', wl, function (w) { return card(w); }));
-      if (!movies.length && !series.length) nodes.push(el('p', { cls: 'empty', text: 'Ouvrez Films, Séries ou Direct dans le menu.' }));
-      return el('div', { cls: 'scroll vs' }, nodes);
+      place('recent-movie', rowOf('Films ajoutés récemment', movies, function (m) { return card(m, { info: info, extra: 'Film' }); }));
+      place('recent-series', rowOf('Séries à suivre', series, function (m) { return card(m, { info: info, extra: 'Série' }); }));
+      place('list', rowOf('Ma liste', wl, function (w) { return card(w, { info: info }); }));
+      if (!TMDB.hasKey()) place('hint', el('div', { cls: 'hintcard f', text: 'Ajoutez votre clé TMDB (Réglages) pour les affiches, les logos, le Top 10 et les suggestions.', ok: function () { stack = []; go('settings'); } }));
+      if (feat) info.show(feat, 'À l\'affiche');
+      // Calculs plus longs (catalogue complet, TMDB) : rangées ajoutées dès qu'elles sont prêtes.
+      catalogIndex().then(function (idx) {
+        var week = Date.now() / 1000 - 7 * 86400;
+        var news = idx.all[0].concat(idx.all[1]).filter(function (i) { return i.added >= week; }).sort(function (x, y) { return y.added - x.added; });
+        var seen = {}, uniq = news.filter(function (i) { var k = i.kind + i._key; if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 30);
+        var nf = news.filter(function (i) { return i.kind === 'movie'; }).length, ns = news.length - nf;
+        place('news', rowOf('Nouveautés de la semaine' + (news.length ? '  ·  ' + [nf ? nf + ' film' + (nf > 1 ? 's' : '') : '', ns ? ns + ' série' + (ns > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') : ''), uniq,
+          function (m) { return card(m, { info: info, extra: 'Nouveau' }); }));
+        if (!TMDB.hasKey()) return;
+        [['movie', 'movie', 'top-movie', 'Top 10 des films du moment'], ['tv', 'series', 'top-series', 'Top 10 des séries du moment']].forEach(function (t) {
+          TMDB.trending(t[0]).then(function (list) {
+            var out = [], ids = {};
+            list.forEach(function (x) { if (out.length >= 10) return; var it = available(idx, t[1], x); if (it && !ids[it.id]) { ids[it.id] = 1; out.push(it); } });
+            if (out.length >= 3) place(t[2], [el('h2', { text: t[3] }), el('div', { cls: 'row' }, out.map(function (it, i) { return topCard(it, i + 1, info); }))]);
+          }).catch(function () { });
+        });
+        // « Parce que vous avez regardé » : recommandations TMDB du dernier titre regardé, disponibles dans l'abonnement.
+        var last = resumeList()[0];
+        if (last) {
+          var it0 = { kind: last.kind === 'movie' ? 'movie' : 'series', id: last.kind === 'movie' ? last.id : last.seriesId, name: last.title };
+          TMDB.match(it0).then(function (d) {
+            if (!d) return;
+            return TMDB.recommendations(d.type, d.id).then(function (recs) {
+              var out = [], ids = {};
+              recs.forEach(function (x) { var it = available(idx, it0.kind, x); if (it && !ids[it.id] && out.length < 15) { ids[it.id] = 1; out.push(it); } });
+              if (out.length) place('because', rowOf('Parce que vous avez regardé « ' + TMDB.clean(last.title).title + ' »', out, function (m) { return card(m, { info: info, extra: 'Suggestion' }); }));
+            });
+          }).catch(function () { });
+        }
+      });
+      return el('div', {}, info, rows);
     });
   };
 
@@ -294,7 +437,7 @@
         function more() {
           var chunk = list.slice(n, n + 140); n += chunk.length;
           var btn = grid.querySelector('.morebtn'); if (btn) btn.remove();
-          chunk.forEach(function (i) { add(grid, card(i)); });
+          chunk.forEach(function (i) { add(grid, card(i, { info: { show: function (it) { var d = TMDB.cached(it); setBackdrop(d && d.b ? TMDB.img(d.b, 'w1280') : null); } } })); });
           if (n < list.length) add(grid, el('div', { cls: 'btn f morebtn', text: 'Afficher plus (' + (list.length - n) + ')', ok: function () { var f = cur; more(); setFocus(grid.querySelectorAll('.card')[n - chunk.length] || f); } }));
         }
         more();
@@ -318,6 +461,31 @@
   SCREENS.movies = function () { return browse('movie'); };
   SCREENS.series = function () { return browse('series'); };
 
+  // Fiche : fond, logo-titre, résumé et note TMDB, bande-annonce, distribution avec photos.
+  function enrichDetail(it, parts) {
+    if (!TMDB.hasKey()) return;
+    var tries = 0;
+    function whenShown(fn) { if (parts.title.isConnected) fn(); else if (tries++ < 60) setTimeout(function () { whenShown(fn); }, 50); }
+    TMDB.match(it).then(function (d) { whenShown(function () { apply(d); }); });
+    function apply(d) {
+      if (!d || !parts.title.isConnected) return;
+      setBackdrop(d.b ? TMDB.img(d.b, 'w1280') : null);
+      if (d.p) parts.poster.style.backgroundImage = 'url("' + TMDB.img(d.p, 'w500') + '")';
+      if (d.l) { var lg = el('img', { cls: 'dlogo', src: TMDB.img(d.l, 'w500') }); parts.title.parentNode.replaceChild(lg, parts.title); parts.title = lg; }
+      if (d.o && (!parts.plot.textContent || parts.plot.textContent.length < 40)) parts.plot.textContent = d.o;
+      if (d.r) add(parts.facts, el('span', { text: '★ ' + d.r.toFixed(1) + ' TMDB' }));
+      if (d.tr) add(parts.actions, el('div', { cls: 'btn f', text: '🎞  Bande-annonce', ok: function () { openTrailer(d.tr); } }));
+      TMDB.credits(d.type, d.id).then(function (cast) {
+        if (!cast.length || !parts.title.isConnected) return;
+        add(parts.after, [el('h2', { text: 'Distribution' }), el('div', { cls: 'row cast' }, cast.map(function (c, i) {
+          var ini = c.name.split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase();
+          return el('div', { cls: 'pc f', 'data-k': 'cast' + i }, el('div', { cls: 'ph', bg: c.photo ? TMDB.img(c.photo, 'w185') : '' }, c.photo ? '' : ini),
+            el('div', { cls: 'pn', text: c.name }), el('div', { cls: 'pr', text: c.role }));
+        }))]);
+      }).catch(function () { });
+    }
+  }
+
   SCREENS.movie = function (id) {
     return api({ action: 'get_vod_info', vod_id: id }, 1440).then(function (r) {
       var i = r.info || {}, md = r.movie_data || {};
@@ -328,19 +496,22 @@
       var inL = !!wlist['movie' + id];
       var lb = el('div', { cls: 'btn f', text: inL ? '✓ Dans Ma liste' : '+ Ma liste' });
       lb._ok = function () { var on = toggle(wlist, 'watchlist', 'movie' + id, { kind: 'movie', id: id, name: name, image: image }); lb.textContent = on ? '✓ Dans Ma liste' : '+ Ma liste'; };
+      var parts = { poster: el('div', { cls: 'poster', bg: image }), title: el('h1', { text: name }), plot: el('div', { cls: 'plot', text: str(i.plot || i.description) }),
+        facts: el('div', { cls: 'facts' }, [str(i.releasedate || i.release_date).slice(0, 4), str(i.genre), str(i.duration), i.rating ? '★ ' + num(i.rating).toFixed(1) : '']
+          .filter(Boolean).map(function (t) { return el('span', { text: t }); })),
+        actions: el('div', { cls: 'actions' },
+          p ? el('div', { cls: 'btn primary f first', text: '▶  Reprendre à ' + fmt(p.pos), ok: function () { playVod(base, p.pos); } })
+            : el('div', { cls: 'btn primary f first', text: '▶  Lecture', ok: function () { playVod(base, 0); } }),
+          p ? el('div', { cls: 'btn f', text: '↺  Depuis le début', ok: function () { playVod(base, 0); } }) : null, lb),
+        after: el('div') };
+      if (bd && !TMDB.hasKey()) setBackdrop(bd);
+      enrichDetail({ kind: 'movie', id: id, name: name }, parts);
       return el('div', { cls: 'scroll vs' },
-        bd ? el('div', { cls: 'hero', style: 'height:300px;padding:0' }, el('div', { cls: 'bg', bg: bd }), el('div', { cls: 'shade' })) : null,
-        el('div', { cls: 'detail' }, el('div', { cls: 'poster', bg: image }),
-          el('div', {}, el('div', { cls: 'kicker', text: 'Film' }), el('h1', { text: name }),
-            el('div', { cls: 'facts' }, [str(i.releasedate || i.release_date).slice(0, 4), str(i.genre), str(i.duration), i.rating ? '★ ' + num(i.rating).toFixed(1) : '']
-              .filter(Boolean).map(function (t) { return el('span', { text: t }); })),
-            el('div', { cls: 'plot', text: str(i.plot || i.description) }),
-            el('div', { cls: 'actions' },
-              p ? el('div', { cls: 'btn primary f first', text: '▶  Reprendre à ' + fmt(p.pos), ok: function () { playVod(base, p.pos); } })
-                : el('div', { cls: 'btn primary f first', text: '▶  Lecture', ok: function () { playVod(base, 0); } }),
-              p ? el('div', { cls: 'btn f', text: '↺  Depuis le début', ok: function () { playVod(base, 0); } }) : null, lb),
+        el('div', { cls: 'detail', style: 'margin-top:30px' }, parts.poster,
+          el('div', {}, el('div', { cls: 'kicker', text: 'Film' }), parts.title, parts.facts, parts.plot, parts.actions,
             i.cast ? el('p', { cls: 'muted', text: 'Avec : ' + str(i.cast) }) : null,
-            i.director ? el('p', { cls: 'muted', text: 'Réalisation : ' + str(i.director) }) : null)));
+            i.director ? el('p', { cls: 'muted', text: 'Réalisation : ' + str(i.director) }) : null)),
+        parts.after);
     });
   };
 
@@ -377,14 +548,16 @@
       var inL = !!wlist['series' + id];
       var lb = el('div', { cls: 'btn f', text: inL ? '✓ Dans Ma liste' : '+ Ma liste' });
       lb._ok = function () { var on = toggle(wlist, 'watchlist', 'series' + id, { kind: 'series', id: id, name: name, image: image }); lb.textContent = on ? '✓ Dans Ma liste' : '+ Ma liste'; };
+      var parts = { poster: el('div', { cls: 'poster', bg: image }), title: el('h1', { text: name }), plot: el('div', { cls: 'plot', text: str(i.plot) }),
+        facts: el('div', { cls: 'facts' }, [str(i.releaseDate).slice(0, 4), str(i.genre), seasons.length + ' saison' + (seasons.length > 1 ? 's' : '')].filter(Boolean).map(function (t) { return el('span', { text: t }); })),
+        actions: el('div', { cls: 'actions' }, resume ? el('div', { cls: 'btn primary f first', text: (progress[resume.key] ? '▶  Reprendre ' : '▶  Lecture ') + 'S' + resume.season + ' É' + resume.num,
+          ok: function () { var p = progress[resume.key]; playVod(Object.assign({ queue: eps }, resume), p ? p.pos : 0); } }) : null, lb),
+        after: el('div') };
+      enrichDetail({ kind: 'series', id: id, name: name }, parts);
       return el('div', { cls: 'scroll vs' },
-        el('div', { cls: 'detail' }, el('div', { cls: 'poster', bg: image }),
-          el('div', {}, el('div', { cls: 'kicker', text: 'Série' }), el('h1', { text: name }),
-            el('div', { cls: 'facts' }, [str(i.releaseDate).slice(0, 4), str(i.genre), seasons.length + ' saison' + (seasons.length > 1 ? 's' : '')].filter(Boolean).map(function (t) { return el('span', { text: t }); })),
-            el('div', { cls: 'plot', text: str(i.plot) }),
-            el('div', { cls: 'actions' }, resume ? el('div', { cls: 'btn primary f first', text: (progress[resume.key] ? '▶  Reprendre ' : '▶  Lecture ') + 'S' + resume.season + ' É' + resume.num,
-              ok: function () { var p = progress[resume.key]; playVod(Object.assign({ queue: eps }, resume), p ? p.pos : 0); } }) : null, lb))),
-        tabs, list);
+        el('div', { cls: 'detail', style: 'margin-top:30px' }, parts.poster,
+          el('div', {}, el('div', { cls: 'kicker', text: 'Série' }), parts.title, parts.facts, parts.plot, parts.actions)),
+        tabs, list, parts.after);
     });
   };
 
@@ -475,6 +648,21 @@
     return el('div', { cls: 'scroll vs' }, nodes);
   };
 
+  function tmdbPanel() {
+    var k = load('tmdbKey', '') || '';
+    var inp = el('input', { cls: 'inp f', type: 'text', placeholder: 'Clé API (v3) ou jeton de lecture (v4) TMDB', value: k, 'data-k': 'tmdb' });
+    inp._ok = function () { inp.focus(); };
+    var msg = el('p', { cls: k ? 'ok' : 'muted', text: k ? 'Clé enregistrée : affiches, logos, Top 10, suggestions et bandes-annonces actifs.' : 'Gratuit : compte sur themoviedb.org → Paramètres → API.' });
+    var btn = el('div', { cls: 'btn f', text: 'Enregistrer et tester', ok: function () {
+      var v = inp.value.trim();
+      if (!v) { save('tmdbKey', null); msg.className = 'muted'; msg.textContent = 'Clé effacée.'; return; }
+      msg.className = 'muted'; msg.textContent = 'Test auprès de TMDB…';
+      TMDB.test(v).then(function () { save('tmdbKey', v); TMDB.clearCache(); msg.className = 'ok'; msg.textContent = 'Clé valide et enregistrée.'; })
+        .catch(function (e) { msg.className = 'err'; msg.textContent = e.message; });
+    } });
+    return el('div', { cls: 'panel' }, el('h2', { text: 'Affiches et informations (TMDB)', style: 'margin-top:0' }), inp, el('div', { style: 'margin-top:18px' }, btn), msg);
+  }
+
   SCREENS.settings = function () {
     return api({}, 10).catch(function (e) { return { error: e.message }; }).then(function (r) {
       var u = r.user_info || {}, exp = num(u.exp_date), now = Date.now() / 1000, health, color;
@@ -491,6 +679,7 @@
             tr('Fin', exp ? new Date(exp * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'non communiquée'),
             tr('Connexions', u.max_connections ? u.max_connections + ' simultanée(s) · ' + (u.active_cons || 0) + ' en cours' : 'non communiqué'),
             tr('Serveur', acc.server.replace(/^(https?:\/\/[^/]+).*$/, '$1')))),
+        tmdbPanel(),
         el('div', { cls: 'panel' }, el('h2', { text: 'Lecture', style: 'margin-top:0' }), fmtBtn,
           el('p', { cls: 'muted', text: 'MPEG-TS convient à la plupart des fournisseurs. Si une chaîne ne démarre pas, essayez HLS. Lecteur : ' + (HAS_AV ? 'lecteur natif Samsung (AVPlay)' : 'lecteur du navigateur (test)') + '.' })),
         el('div', { cls: 'panel' }, el('h2', { text: 'Catalogue et compte', style: 'margin-top:0' }),
@@ -670,6 +859,7 @@
   // ---------------- clavier / télécommande ----------------
   document.addEventListener('keydown', function (ev) {
     var k = ev.keyCode;
+    if (!$('#yt').classList.contains('hidden')) { if (k === K.BACK || k === K.ESC || k === K.BKSP) { ev.preventDefault(); closeTrailer(); } return; }
     if (P) { ev.preventDefault(); playerKey(k); return; }
     var ae = document.activeElement;
     if (ae && ae.tagName === 'INPUT') {
