@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -217,7 +217,7 @@
     });
   }
   // Menu du haut : icônes (mêmes dessins que sur Fire TV), nom affiché sous l'icône sélectionnée.
-  [['search', 'Rechercher', 'search'], ['home', 'Accueil', 'home'], ['movies', 'Films', 'movies'], ['series', 'Séries', 'tv'], ['live', 'En direct', 'live'],
+  [['search', 'Rechercher', 'search'], ['home', 'Accueil', 'home'], ['movies', 'Films', 'movies'], ['series', 'Séries', 'tv'], ['live', 'En direct', 'live'], ['foot', 'FootAdi', 'ball'],
     ['list', 'Ma liste', 'bookmark'], ['settings', 'Réglages', 'settings']].forEach(function (t) {
     var n = el('div', { cls: 'nv f', 'data-go': t[0] }, el('span', { cls: 'ic' }), el('span', { cls: 'lb', text: t[1] }));
     n.firstChild.innerHTML = ICONS[t[2]] || '';
@@ -365,7 +365,7 @@
       var rows = el('div', { cls: 'home-rows vs' });
       var slot = {};
       function place(name, nodes) { var s0 = slot[name]; if (!s0) return; s0.innerHTML = ''; add(s0, nodes); }
-      ['resume', 'sport', 'top-movie', 'news', 'favs', 'because', 'top-series', 'recent-movie', 'recent-series', 'list', 'hint'].forEach(function (n) { slot[n] = el('div'); rows.appendChild(slot[n]); });
+      ['night', 'resume', 'sport', 'top-movie', 'news', 'favs', 'because', 'top-series', 'recent-movie', 'recent-series', 'list', 'hint'].forEach(function (n) { slot[n] = el('div'); rows.appendChild(slot[n]); });
       var feat = movies.filter(function (m) { return m.image; })[0] || series[0];
       place('resume', rowOf('Reprendre la lecture', res, function (p) {
         return card({ kind: 'r', id: p.key, name: p.title, image: p.image }, { land: true, progress: p.dur ? p.pos / p.dur : 0,
@@ -381,6 +381,22 @@
       place('list', rowOf('Ma liste', wl, function (w) { return card(w, { info: info }); }));
       if (!TMDB.hasKey()) place('hint', el('div', { cls: 'hintcard f', text: 'Ajoutez votre clé TMDB (Réglages) pour les affiches, les logos, le Top 10 et les suggestions.', ok: function () { stack = []; go('settings'); } }));
       if (feat) info.show(feat, 'À l\'affiche');
+      // Soir de match : une équipe suivie joue en ce moment ou dans les 3 h.
+      if (FOOT.hasKey()) FOOT.fixtures(0).then(function (fx) {
+        var now = Date.now(), mine = fx.filter(function (f) { return FOOT.followed(f) && !FOOT.isDone(f); });
+        var f = mine.filter(FOOT.isLive)[0] || mine.filter(function (x) { return x.kickoff - now >= 0 && x.kickoff - now < 3 * 3600000; })[0];
+        if (!f) return;
+        broadcasts([f]).then(function (bm) {
+          var b = (bm[f.id] || [])[0], live = FOOT.isLive(f);
+          place('night', el('div', { cls: 'night' + (live ? ' is-live' : '') },
+            el('div', { cls: 'nk' }, el('b', { text: live ? '● EN DIRECT' : 'SOIR DE MATCH' }), FOOT.compName(f)),
+            el('div', { cls: 'nt' }, f.home.name, crest(f.home.logo),
+              el('div', { cls: 'nsc' }, live ? scoreTxt(f) : hhmm(f.kickoff / 1000), el('small', { text: live ? (f.elapsed || '') + "'" : 'dans ' + Math.max(0, Math.round((f.kickoff - now) / 60000)) + ' min' })),
+              crest(f.away.logo), f.away.name),
+            b ? el('div', { cls: 'btn primary f', text: '▶  ' + (b.ch.display || b.ch.name), ok: function () { playLive(b.ch, (bm[f.id] || []).map(function (y) { return y.ch; }), null); } }) : null,
+            el('div', { cls: 'btn f', text: 'Détails', ok: function () { go('foot', { day: 0 }); } })));
+        });
+      }).catch(function () { });
       // Sport en direct : chaînes de sport françaises, tout de suite à l'écran (comme sur Fire TV).
       liveIndex().then(function (li) {
         var sp = (li.byFam.SPORT_FR || []).slice(0, 16);
@@ -796,6 +812,228 @@
     });
   };
 
+
+  // ---------------- FootAdi ----------------
+  // Chaînes qui diffusent : programmes du guide des chaînes de sport (lus 2 h), sinon diffuseur habituel.
+  var sportGuideP = null, sportGuideAt = 0;
+  function sportGuide() {
+    if (sportGuideP && Date.now() - sportGuideAt < 2 * 3600000) return sportGuideP;
+    sportGuideAt = Date.now();
+    sportGuideP = liveIndex().then(function (idx) {
+      var chs = (idx.byFam.SPORT_FR || []).concat(idx.canal).filter(function (c, i, a) { return a.indexOf(c) === i; }).slice(0, 120);
+      var out = [], i = 0;
+      return new Promise(function (done) {
+        var running = 0;
+        function next() {
+          if (i >= chs.length && running === 0) return done(out);
+          while (running < 4 && i < chs.length) {
+            (function (ch) {
+              running++;
+              api({ action: 'get_short_epg', stream_id: ch.id, limit: 24 }, 120).then(function (r) {
+                out.push({ ch: ch, progs: (r.epg_listings || []).map(function (e) { return { s: num(e.start_timestamp) * 1000, t: ' ' + FOOT.norm(b64(str(e.title))) + ' ' }; }) });
+              }).catch(function () { }).then(function () { running--; next(); });
+            })(chs[i++]);
+          }
+        }
+        next();
+      });
+    });
+    sportGuideP.catch(function () { sportGuideP = null; });
+    return sportGuideP;
+  }
+  function broadcasts(fx) {
+    return Promise.all([sportGuide(), liveIndex()]).then(function (r) {
+      var guide = r[0], idx = r[1], map = {};
+      fx.forEach(function (f) {
+        var h = FOOT.tokens(f.home.name), a = FOOT.tokens(f.away.name), hits = [];
+        guide.forEach(function (g) {
+          if (g.progs.some(function (p) { return p.s >= f.kickoff - 45 * 60000 && p.s <= f.kickoff + 30 * 60000 && FOOT.mentions(p.t, h) && FOOT.mentions(p.t, a); })) hits.push({ ch: g.ch, guide: true });
+        });
+        if (!hits.length && FOOT.USUAL[f.comp.id]) (idx.byFam.SPORT_FR || []).forEach(function (c) { if (hits.length < 4 && FOOT.USUAL[f.comp.id].test(nrm(c.display))) hits.push({ ch: c, guide: false }); });
+        map[f.id] = hits.slice(0, 5);
+      });
+      return map;
+    }).catch(function () { return {}; });
+  }
+  function scoreTxt(f) { return (f.hg == null ? 0 : f.hg) + ' – ' + (f.ag == null ? 0 : f.ag); }
+  function crest(url) { return el('div', { cls: 'crest', bg: url }); }
+  var reminders = load('footRem', {});
+  function remind(f, b) {
+    var on = !reminders[f.id];
+    if (on) reminders[f.id] = { id: f.id, at: f.kickoff, title: f.home.name + ' – ' + f.away.name, ch: b ? { id: b.ch.id, name: b.ch.display || b.ch.name, image: b.ch.image, variants: b.ch.variants } : null };
+    else delete reminders[f.id];
+    save('footRem', reminders);
+    // Lancement d'ADI TV à l'heure du match si l'appli est fermée (alarme de la TV, si disponible).
+    if (on && ON_TV) { try { var al = new tizen.AlarmAbsolute(new Date(f.kickoff - 120000)); tizen.alarm.add(al, tizen.application.getCurrentApplication().appInfo.id); } catch (e) { /* alarme indisponible */ } }
+    return on;
+  }
+  function matchPanel(panel, f, bmap, onFocusBack) {
+    panel.innerHTML = '';
+    var b = (bmap && bmap[f.id]) || [];
+    add(panel, el('div', { cls: 'kicker', text: FOOT.compName(f) + (f.round ? ' · ' + f.round : '') }));
+    add(panel, el('div', { cls: 'mp-teams' }, el('div', { cls: 'mp-team' }, crest(f.home.logo), f.home.name),
+      el('div', { cls: 'mp-sc' + (FOOT.isLive(f) ? ' is-live' : '') }, FOOT.isLive(f) || FOOT.isDone(f) ? scoreTxt(f) : hhmm(f.kickoff / 1000),
+        el('small', { text: FOOT.isLive(f) ? (f.status === 'HT' ? 'mi-temps' : (f.elapsed || '') + "'") : FOOT.isDone(f) ? 'terminé' : new Date(f.kickoff).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) })),
+      el('div', { cls: 'mp-team' }, crest(f.away.logo), f.away.name)));
+    add(panel, el('div', { cls: 'oh', text: 'Où regarder dans votre abonnement' }));
+    if (!b.length) add(panel, el('p', { cls: 'muted', text: 'Aucune chaîne trouvée dans le guide pour ce match.' }));
+    b.forEach(function (x, i) { add(panel, el('div', { cls: 'btn f' + (i === 0 ? ' primary' : ''), text: '▶  ' + (x.ch.display || x.ch.name) + (x.guide ? '' : ' · habituel'), ok: function () { playLive(x.ch, b.map(function (y) { return y.ch; }), null); } })); });
+    if (!FOOT.isLive(f) && !FOOT.isDone(f)) {
+      var rb = el('div', { cls: 'btn f', text: reminders[f.id] ? '✓ Rappel programmé' : '🔔  Me rappeler le match' });
+      rb._ok = function () { var on = remind(f, b[0]); rb.textContent = on ? '✓ Rappel programmé' : '🔔  Me rappeler le match'; toast(on ? 'Rappel programmé : ADI TV vous prévient au coup d\'envoi.' : 'Rappel annulé.'); };
+      add(panel, rb);
+    }
+    var det = el('div');
+    add(panel, det);
+    var due = FOOT.isLive(f) || FOOT.isDone(f) || f.kickoff - Date.now() < 70 * 60000;
+    if (due) {
+      add(det, el('div', { cls: 'btn f', text: '⚽  Buts et compositions', ok: function () {
+        det.innerHTML = ''; add(det, el('p', { cls: 'muted', text: 'Chargement…' }));
+        FOOT.matchDetails(f).then(function (d) {
+          det.innerHTML = '';
+          if (d.goals.length) { add(det, el('div', { cls: 'oh', text: 'Buts' })); d.goals.forEach(function (g) { add(det, el('div', { cls: 'goal-l', text: (g.min || '?') + "'  " + g.player + (/penalty/i.test(g.detail) ? ' (pén.)' : /own/i.test(g.detail) ? ' (csc)' : '') + '  ·  ' + (g.team === f.home.id ? f.home.name : f.away.name) })); }); }
+          if (d.lineups.length >= 2) add(det, el('div', { cls: 'btn f', text: '📋  Compositions sur le terrain', ok: function () { go('lineups', { f: f, l: d.lineups }); } }));
+          else add(det, el('p', { cls: 'muted', text: 'Compositions non communiquées.' }));
+          if (onFocusBack) onFocusBack(det.querySelector('.f'));
+        });
+      } }));
+    } else add(det, el('p', { cls: 'muted', text: 'Compositions annoncées environ 1 h avant le coup d\'envoi.' }));
+    if (FOOT.FD[f.comp.id]) add(panel, el('div', { cls: 'btn f', text: '🏆  Classement', ok: function () { go('standings', f.comp.id); } }));
+  }
+  SCREENS.foot = function (arg) {
+    if (!FOOT.hasKey()) return el('div', { cls: 'scroll' }, el('h1', { text: 'FootAdi' }),
+      el('p', { cls: 'sub', text: 'Matchs du jour, où les regarder dans votre abonnement, scores en direct, buteurs, compositions et classements.' }),
+      el('div', { cls: 'hintcard f first', text: 'Ajoutez votre clé API-Football (gratuite, api-football.com) dans Réglages → FootAdi.', ok: function () { stack = []; go('settings'); } }));
+    var state = arg || { day: 0 };
+    var list = el('div', { cls: 'fl vs vlist' }), panel = el('div', { cls: 'fp' }), chips = el('div', { cls: 'row', style: 'padding-top:6px' });
+    var labels = { '-1': 'Hier', '0': 'Aujourd\'hui', '1': 'Demain' };
+    function dayLabel(o) { return labels[o] || new Date(Date.now() + o * 86400000).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }); }
+    function load2(day) {
+      state.day = day; stack[stack.length - 1].arg = state;
+      Array.prototype.forEach.call(chips.children, function (c) { c.classList.toggle('on', c._day === day); });
+      list.innerHTML = ''; add(list, el('div', { cls: 'loading', text: 'Chargement des matchs…' }));
+      var p = day === 'mine' ? Promise.all([-1, 0, 1, 2, 3, 4, 5, 6].map(function (o) { return FOOT.fixtures(o).catch(function () { return []; }); }))
+        .then(function (r) { return [].concat.apply([], r).filter(FOOT.followed).sort(function (a, b) { return a.kickoff - b.kickoff; }); }) : FOOT.fixtures(day);
+      p.then(function (fx) {
+        return broadcasts(fx).then(function (bmap) {
+          list.innerHTML = '';
+          if (!fx.length) { add(list, el('p', { cls: 'empty', text: 'Aucun match retenu ce jour-là.' })); return; }
+          var lastComp = null, first = null;
+          fx.forEach(function (f) {
+            var head = day === 'mine' ? new Date(f.kickoff).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : FOOT.compName(f);
+            if (head !== lastComp) { lastComp = head; add(list, el('div', { cls: 'comp-h', text: head })); }
+            var bc = bmap[f.id] && bmap[f.id][0];
+            var row = el('div', { cls: 'fx f' + (FOOT.followed(f) ? ' mine' : ''), 'data-k': 'fx' + f.id,
+              onfocus: function () { matchPanel(panel, f, bmap); },
+              ok: function () { var b0 = bmap[f.id] && bmap[f.id][0]; if (FOOT.isLive(f) && b0) playLive(b0.ch, bmap[f.id].map(function (y) { return y.ch; }), null); else { var fb = panel.querySelector('.f'); if (fb) setFocus(fb); } } },
+              el('div', { cls: 'tm r' }, el('span', { cls: 'nm', text: f.home.name }), crest(f.home.logo)),
+              el('div', { cls: 'sc' + (FOOT.isLive(f) ? ' is-live' : '') }, FOOT.isLive(f) || FOOT.isDone(f) ? scoreTxt(f) : hhmm(f.kickoff / 1000),
+                FOOT.isLive(f) ? el('span', { cls: 'el', text: f.status === 'HT' ? 'MT' : (f.elapsed || '') + "'" }) : null),
+              el('div', { cls: 'tm' }, crest(f.away.logo), el('span', { cls: 'nm', text: f.away.name })),
+              el('div', { cls: 'chn', text: bc ? (bc.ch.display || bc.ch.name) : '' }));
+            if (!first) first = row;
+            add(list, row);
+          });
+          if (first) { matchPanel(panel, fx[0], bmap); if (cur && cur._day != null) { } }
+        });
+      }).catch(function (e) { list.innerHTML = ''; add(list, el('p', { cls: 'err', text: e.message })); });
+    }
+    [-1, 0, 1, 2, 3, 4, 5].forEach(function (o) { var c = el('div', { cls: 'chip f' + (o === state.day ? ' first' : ''), text: dayLabel(o), 'data-k': 'd' + o }); c._day = o; c._ok = function () { load2(o); var f0 = list.querySelector('.f'); }; add(chips, c); });
+    var mine = el('div', { cls: 'chip f' + (state.day === 'mine' ? ' first' : ''), text: '★ Mes équipes', 'data-k': 'dmine' }); mine._day = 'mine'; mine._ok = function () { load2('mine'); }; add(chips, mine);
+    add(chips, el('div', { cls: 'chip f', text: '🏆 Classements', 'data-k': 'dst', ok: function () { go('standings', 61); } }));
+    load2(state.day);
+    var q = FOOT.quota();
+    return el('div', { cls: 'foot' }, el('div', { style: 'display:flex;align-items:baseline' }, el('h1', { text: 'FootAdi' }),
+      el('div', { cls: 'muted', style: 'margin-left:auto;font-size:20px', text: q.remaining != null ? 'API-Football : ' + q.remaining + ' requêtes restantes aujourd\'hui' : '' })), chips, list, panel);
+  };
+  SCREENS.standings = function (league) {
+    league = parseInt(league, 10) || 61;
+    var left = el('div', { cls: 'cats vs vlist', style: 'position:absolute;left:72px;top:150px;bottom:20px' }), right = el('div', { cls: 'vs vlist', style: 'position:absolute;left:480px;right:72px;top:150px;bottom:20px;overflow:hidden' });
+    function show(lg, row) {
+      Array.prototype.forEach.call(left.children, function (c) { c.classList.toggle('on', c === row); });
+      right.innerHTML = ''; add(right, el('div', { cls: 'loading', text: 'Chargement du classement…' }));
+      FOOT.standings(lg).then(function (rows) {
+        right.innerHTML = '';
+        var t = el('table', { cls: 'st-table' }, el('tr', { cls: 'muted' }, ['#', 'Équipe', 'J', 'G', 'N', 'P', 'Diff', 'Pts', 'Forme'].map(function (h) { return el('td', { text: h, style: 'font-size:17px;color:#7F93A6' }); })));
+        var grp = null;
+        rows.forEach(function (r) {
+          if (r.group && r.group !== grp) { grp = r.group; t.appendChild(el('tr', {}, el('td', { colspan: '9', cls: 'comp-h', text: grp }))); }
+          var mine2 = FOOT.teams().some(function (k) { return FOOT.norm(r.team).indexOf(k) === 0; });
+          t.appendChild(el('tr', { cls: 'f', 'data-k': 'st' + r.rank + r.team, style: mine2 ? 'color:#22D3C5' : '' }, el('td', { text: String(r.rank) }), el('td', {}, el('span', { cls: 'crest', bg: r.logo }), r.team),
+            el('td', { text: String(r.pl) }), el('td', { text: String(r.w) }), el('td', { text: String(r.d) }), el('td', { text: String(r.l) }),
+            el('td', { text: (r.gd > 0 ? '+' : '') + r.gd }), el('td', { text: String(r.pts), style: 'font-weight:800' }),
+            el('td', {}, r.form.split('').slice(-5).map(function (c) { return el('span', { cls: 'frm', text: c === 'W' ? 'V' : c === 'L' ? 'D' : 'N', style: 'background:' + (c === 'W' ? '#26C281' : c === 'L' ? '#FF6B57' : '#F6D58A') }); }))));
+        });
+        add(right, t);
+      }).catch(function (e) { right.innerHTML = ''; add(right, el('p', { cls: 'err', text: e.message })); });
+    }
+    [[61, 'Ligue 1'], [39, 'Premier League'], [140, 'LaLiga'], [135, 'Serie A'], [78, 'Bundesliga'], [2, 'Ligue des champions']].forEach(function (c) {
+      var r = el('div', { cls: 'cat f' + (c[0] === league ? ' first' : ''), text: c[1], 'data-k': 'lg' + c[0] }); r._ok = function () { show(c[0], r); }; r._focus = function () { clearTimeout(r._t); r._t = setTimeout(function () { show(c[0], r); }, 400); };
+      add(left, r);
+    });
+    setTimeout(function () { var r = left.querySelector('[data-k="lg' + league + '"]'); if (r) show(league, r); }, 0);
+    return el('div', { cls: 'foot' }, el('h1', { text: 'Classements' }), el('p', { cls: 'muted', text: 'Source : football-data.org · en bleu, vos équipes' }), left, right);
+  };
+  SCREENS.lineups = function (a) {
+    var f = a.f, L = a.l, pitch = el('div', { cls: 'pitch' }, el('div', { cls: 'mid' }), el('div', { cls: 'circle' }));
+    L.slice(0, 2).forEach(function (l, side) {
+      var pos = l.xi.map(function (p, i) { var g = String(p.grid || '').split(':'); return { p: p, r: parseInt(g[0], 10), c: parseInt(g[1], 10) }; });
+      if (pos.some(function (x) { return !x.r || !x.c; })) {
+        var rows = [1].concat(String(l.formation || '4-4-2').split('-').map(function (n) { return parseInt(n, 10); })), i = 0;
+        pos = []; rows.forEach(function (n, r) { for (var c = 1; c <= n; c++) { if (l.xi[i]) pos.push({ p: l.xi[i], r: r + 1, c: c }); i++; } });
+      }
+      var maxR = Math.max.apply(null, pos.map(function (x) { return x.r; }));
+      pos.forEach(function (x) {
+        var inRow = pos.filter(function (y) { return y.r === x.r; }).length;
+        var px = 6 + (x.r - 1) / Math.max(1, maxR - 1) * 38; if (side === 1) px = 100 - px;
+        var py = 100 * x.c / (inRow + 1); if (side === 1) py = 100 - py;
+        add(pitch, el('div', { cls: 'pl', style: 'left:' + px + '%;top:calc(' + py + '% - 40px)' },
+          el('div', { cls: 'sh', text: x.p.n != null ? String(x.p.n) : '', style: 'background:#' + (l.shirt || (side ? 'e6e6e6' : '1b4fd6')) + ';color:#' + (l.num || (side ? '111' : 'fff')) }),
+          el('div', { cls: 'pn', text: String(x.p.name || '').split(' ').slice(-1)[0] })));
+      });
+    });
+    return el('div', { cls: 'foot' }, el('div', { cls: 'kicker', text: FOOT.compName(f) }),
+      el('h1', { text: f.home.name + '  ' + (L[0] && L[0].formation || '') + '   ·   ' + f.away.name + '  ' + (L[1] && L[1].formation || '') }),
+      el('div', { cls: 'btn f first', style: 'position:absolute;right:72px;top:40px', text: 'Retour', ok: function () { back(); } }), pitch);
+  };
+
+  // Alertes FootAdi : buts de vos équipes et rappels de match, même pendant la lecture.
+  var bannerT = null, bannerOk = null, lastTotals = {};
+  function banner(kind, kicker, title, sub, ok, ms) {
+    var b = $('#banner'); b.className = kind === 'rem' ? 'rem' : '';
+    b.innerHTML = ''; add(b, [el('div', { cls: 'bk', text: kicker }), el('div', { cls: 'bt', text: title }), sub ? el('div', { cls: 'bs', text: sub }) : null]);
+    bannerOk = ok || null;
+    clearTimeout(bannerT); bannerT = setTimeout(function () { b.classList.add('hidden'); bannerOk = null; }, ms || 8000);
+  }
+  function footWatch() {
+    if (!acc || !FOOT.hasKey()) { setTimeout(footWatch, 30 * 60000); return; }
+    var now = Date.now();
+    FOOT.fixtures(0).then(function (fx) {
+      var mine = fx.filter(FOOT.followed), active = mine.some(function (f) { return FOOT.isLive(f) || (f.kickoff - now > -5 * 60000 && f.kickoff - now < 10 * 60000); });
+      return (active ? FOOT.liveScores(20000) : Promise.resolve(fx)).then(function (l) {
+        l.filter(FOOT.followed).forEach(function (f) {
+          if (!FOOT.isLive(f) && !FOOT.isDone(f)) return;
+          var tot = (f.hg || 0) + (f.ag || 0), before = lastTotals[f.id];
+          if (before != null && tot > before) banner('goal', '⚽ BUT !  ·  ' + (f.elapsed ? f.elapsed + "' · " : '') + FOOT.compName(f), f.home.name + '  ' + scoreTxt(f) + '  ' + f.away.name, null, null, 8000);
+          lastTotals[f.id] = tot;
+        });
+        setTimeout(footWatch, active ? FOOT.pollInterval(l.filter(FOOT.followed)) : 30 * 60000);
+      });
+    }).catch(function () { setTimeout(footWatch, 30 * 60000); });
+  }
+  // Rappels : vérifiés toutes les 30 s (coup d'envoi dans moins d'une minute).
+  window.ADITV_footWatch = function () { footWatch(); };
+  setInterval(function () {
+    var now = Date.now();
+    Object.keys(reminders).forEach(function (k) {
+      var r = reminders[k];
+      if (now >= r.at - 60000 && now < r.at + 15 * 60000) {
+        delete reminders[k]; save('footRem', reminders);
+        banner('rem', 'LE MATCH COMMENCE', r.title, r.ch ? 'OK : regarder sur ' + r.ch.name : 'Ouvrez FootAdi pour trouver la chaîne', r.ch ? function () { playLive(r.ch, [r.ch], null); } : null, 60000);
+      } else if (now > r.at + 15 * 60000) { delete reminders[k]; save('footRem', reminders); }
+    });
+  }, 30000);
+
   SCREENS.search = function () {
     var input = el('input', { cls: 'inp f first', type: 'search', placeholder: 'Un film, une série, une chaîne… (OK pour écrire)', 'data-k': 'q' });
     var out = el('div');
@@ -828,6 +1066,28 @@
       || el('p', { cls: 'empty', text: 'Dans Direct : « Ajouter aux favoris » à droite de la chaîne.' }));
     return el('div', { cls: 'scroll vs' }, nodes);
   };
+
+  function footPanel() {
+    function keyField(store, ph, test, label) {
+      var inp = el('input', { cls: 'inp f', type: 'text', placeholder: ph, value: load(store, '') || '', 'data-k': store });
+      inp._ok = function () { inp.focus(); };
+      var msg = el('p', { cls: load(store, '') ? 'ok' : 'muted', text: load(store, '') ? label + ' : clé enregistrée.' : label + ' : pas de clé.' });
+      var btn = el('div', { cls: 'btn f', text: 'Enregistrer et tester', ok: function () {
+        var v = inp.value.trim();
+        if (!v) { save(store, null); msg.className = 'muted'; msg.textContent = 'Clé effacée.'; return; }
+        msg.className = 'muted'; msg.textContent = 'Test…';
+        test(v).then(function (t) { save(store, v); msg.className = 'ok'; msg.textContent = label + ' : ' + t + '.'; }).catch(function (e) { msg.className = 'err'; msg.textContent = e.message; });
+      } });
+      return [inp, el('div', { style: 'margin-top:14px' }, btn), msg];
+    }
+    var teams = el('input', { cls: 'inp f', type: 'text', value: (load('footTeams', null) || FOOT.DEFAULT_TEAMS).join(', '), 'data-k': 'teams' });
+    teams._ok = function () { teams.focus(); };
+    teams._done = function () { var l = teams.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); save('footTeams', l.length ? l : null); toast('Équipes suivies enregistrées'); };
+    return el('div', { cls: 'panel' }, el('h2', { text: 'FootAdi', style: 'margin-top:0' }),
+      el('div', { cls: 'field', text: 'Clé API-Football (matchs, scores, compositions — api-football.com, gratuit)' }), keyField('footKey', 'Clé API-Football', FOOT.test, 'API-Football'),
+      el('div', { cls: 'field', text: 'Clé football-data.org (classements — gratuit)' }), keyField('fdKey', 'Clé football-data.org', FOOT.testFd, 'football-data.org'),
+      el('div', { cls: 'field', text: 'Équipes suivies (séparées par des virgules) : alertes de but, « Mes équipes », Soir de match' }), teams);
+  }
 
   function startPanel() {
     var introMode = load('introMode', 'full'), lastOn = load('startLast', false);
@@ -872,6 +1132,7 @@
             tr('Connexions', u.max_connections ? u.max_connections + ' simultanée(s) · ' + (u.active_cons || 0) + ' en cours' : 'non communiqué'),
             tr('Serveur', acc.server.replace(/^(https?:\/\/[^/]+).*$/, '$1')))),
         tmdbPanel(),
+        footPanel(),
         startPanel(),
         el('div', { cls: 'panel' }, el('h2', { text: 'Lecture', style: 'margin-top:0' }), fmtBtn,
           el('p', { cls: 'muted', text: 'MPEG-TS convient à la plupart des fournisseurs. Si une chaîne ne démarre pas, essayez HLS. Lecteur : ' + (HAS_AV ? 'lecteur natif Samsung (AVPlay)' : 'lecteur du navigateur (test)') + '.' })),
@@ -926,6 +1187,7 @@
       opt(favs[ch.id] ? '★ Retirer des favoris' : '☆ Ajouter aux favoris', false, function () { toggle(favs, 'favorites', ch.id, { kind: 'live', id: ch.id, name: ch.display || ch.name, image: ch.image }); closeOpts(); toast(favs[ch.id] ? 'Ajoutée aux favoris' : 'Retirée des favoris'); });
       if (ch.variants && ch.variants.length > 1) opt('Autre version de la chaîne (' + ch.variants.length + ')', false, function () { closeOpts(); nextVariant('Changement de version'); });
       opt('Format : ' + (P.fmt === 'ts' ? 'MPEG-TS → passer en HLS' : 'HLS → passer en MPEG-TS'), false, function () { closeOpts(); P.fmt = P.fmt === 'ts' ? 'm3u8' : 'ts'; retryN = 0; startLive(); });
+      if (P.list.length > 1) opt('▦  Multiplex : 2 chaînes à l\'écran', false, function () { pickSecond(); });
     }
     o.classList.remove('hidden');
     o._list = list; o._i = 0;
@@ -964,8 +1226,9 @@
     clearTimeout(zapT); zapT = setTimeout(function () { z.classList.add('hidden'); }, 6000);
   }
   var engine = {
-    open: function (url, startMs, live, onErr) {
+    open: function (url, startMs, live, onErr, rect) {
       this.close();
+      rect = rect || [0, 0, 1920, 1080];
       document.body.classList.add('playing');
       document.documentElement.classList.add('playing');
       spinner(true);
@@ -974,7 +1237,7 @@
         var av = webapis.avplay;
         try {
           av.open(url);
-          av.setDisplayRect(0, 0, 1920, 1080);
+          av.setDisplayRect(rect[0], rect[1], rect[2], rect[3]);
           av.setListener({
             onbufferingstart: function () { spinner(true); bufAt = Date.now(); },
             onbufferingcomplete: function () { spinner(false); bufAt = 0; },
@@ -995,6 +1258,7 @@
         } catch (e) { spinner(false); onErr(String(e && e.message || e)); }
       } else {
         vid.classList.add('on');
+        vid.style.left = rect[0] + 'px'; vid.style.top = rect[1] + 'px'; vid.style.width = rect[2] + 'px'; vid.style.height = rect[3] + 'px';
         vid.onwaiting = function () { spinner(true); };
         vid.onplaying = function () { spinner(false); };
         vid.ontimeupdate = function () { if (P) { P.pos = vid.currentTime * 1000; P.dur = isFinite(vid.duration) ? vid.duration * 1000 : 0; } };
@@ -1113,6 +1377,7 @@
     }
     closePlayer();
   }
+  function closePlayerQuiet() { saveNow(); clearInterval(saveT); engine.close(); P = null; osd(false); closeOpts(); showSub(''); if ($('#zap')) $('#zap').classList.add('hidden'); }
   function closePlayer() {
     saveNow(); clearInterval(saveT);
     engine.close(); P = null;
@@ -1144,11 +1409,141 @@
     osd(true, engine.paused() ? 60000 : 4000);
   }
 
+
+  // ---------------- Multiplex (2 chaînes, réalisateur sur les buts) ----------------
+  function pickSecond() {
+    var o = $('#opts'); o.innerHTML = '';
+    var list = [];
+    add(o, [el('h2', { text: 'Multiplex' }), el('p', { cls: 'muted', text: 'Choisissez la 2e chaîne. Utilise 2 connexions de votre abonnement.' })]);
+    var box = el('div', { style: 'max-height:760px;overflow:hidden' });
+    add(o, box);
+    P.list.filter(function (c) { return c.id !== P.ch.id; }).slice(0, 80).forEach(function (c) {
+      var e = el('div', { cls: 'opt', text: c.display || c.name }); e._ok = function () { closeOpts(); startMultiplex(P.ch, c, P.list); };
+      list.push(e); add(box, e);
+    });
+    o._list = list; o._i = 0; if (list[0]) list[0].classList.add('focus');
+    o.classList.remove('hidden');
+  }
+  var M = null, mpxT = null, v2player = null;
+  function rects() {
+    if (M.focus) return [[0, 0, 1920, 1080], null];
+    return [[40, 190, 1200, 675], [1280, 190, 600, 338]];
+  }
+  function startMultiplex(a, b, list) {
+    closePlayerQuiet();
+    M = { ch: [a, b], active: 0, focus: false, director: true, manualAt: 0, list: list, fx: [null, null], totals: [null, null], flash: [null, null], v2fail: false };
+    document.body.classList.add('playing', 'mpx'); document.documentElement.classList.add('playing');
+    mpxOpen();
+    mpxDirector();
+  }
+  function v2stop() {
+    if (v2player) { try { v2player.pause(); v2player.unload(); v2player.detachMediaElement(); v2player.destroy(); } catch (e) { } v2player = null; }
+    var v = $('#mpx video'); if (v) { v.removeAttribute('src'); try { v.load(); } catch (e) { } }
+  }
+  function mpxDraw() {
+    var box = $('#mpx'), r = rects();
+    var keepV = box.querySelector('video');
+    box.innerHTML = ''; box.classList.remove('hidden');
+    [0, 1].forEach(function (i) {
+      var isAct = i === M.active, rc = isAct ? r[0] : r[1];
+      if (!rc) return;
+      var ch = M.ch[i], f = M.fx[i];
+      var w = el('div', { cls: 'win' + (isAct ? ' act' : ''), style: 'left:' + rc[0] + 'px;top:' + rc[1] + 'px;width:' + rc[2] + 'px;height:' + rc[3] + 'px' },
+        M.focus ? null : el('div', { cls: 'lab' }, (isAct ? '🔊 ' : '') + (ch.display || ch.name), f ? el('span', { cls: 'msc', text: f.home.name.slice(0, 12) + ' ' + scoreTxt(f) + ' ' + f.away.name.slice(0, 12) }) : null),
+        M.flash[i] ? el('div', { cls: 'flash', text: M.flash[i] }) : null);
+      if (!isAct) {
+        if (M.v2fail) add(w, el('div', { cls: 'noimg', text: 'Votre TV ne peut pas afficher une 2e image en même temps.\n' + (f ? f.home.name + '  ' + scoreTxt(f) + '  ' + f.away.name : 'Le réalisateur bascule le son et l\'image sur ce match à chaque but.') }));
+        else { var v = keepV || el('video', { muted: 'muted', autoplay: 'autoplay', playsinline: 'playsinline' }); v.muted = true; w.appendChild(v); }
+      }
+      box.appendChild(w);
+    });
+    add(box, el('div', { cls: 'mhint', text: M.focus ? 'OK : revenir aux 2 écrans  ·  Retour : quitter le Multiplex' :
+      '◀ ▶  changer d\'écran (son)   ·   OK  plein écran   ·   ▼  réalisateur : ' + (M.director ? 'activé' : 'désactivé') + '   ·   Retour  quitter' }));
+  }
+  function mpxOpen() {
+    var r = rects(), act = M.ch[M.active], other = M.ch[1 - M.active], mine = M;
+    v2stop();
+    mpxDraw();
+    engine.open(streamUrl('live', act.variants ? act.variants[0] : act.id, load('liveFormat', 'ts')), 0, true, function (err) { if (M === mine) toast('Écran principal : lecture impossible (' + err + ').', 5000); }, r[0]);
+    if (M.focus || M.v2fail) return;
+    // 2e image : lecteur web de la TV (HLS), sinon MPEG-TS via mpegts.js ; refus → mode sans image.
+    var v = $('#mpx video'); if (!v) return;
+    var sid = other.variants ? other.variants[0] : other.id, triedTs = false;
+    function fail() {
+      if (M !== mine) return;
+      if (!triedTs && window.mpegts && mpegts.isSupported()) {
+        triedTs = true; v.onerror = null;
+        try {
+          v2player = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: streamUrl('live', sid, 'ts') }, { enableWorker: false, lazyLoad: false, liveBufferLatencyChasing: true });
+          v2player.attachMediaElement(v); v2player.load(); v2player.on(mpegts.Events.ERROR, function () { if (M === mine) { M.v2fail = true; v2stop(); mpxDraw(); } });
+          var pr = v.play(); if (pr && pr.catch) pr.catch(function () { });
+          return;
+        } catch (e) { /* MSE indisponible */ }
+      }
+      M.v2fail = true; v2stop(); mpxDraw();
+    }
+    v.onerror = fail;
+    v.src = streamUrl('live', sid, 'm3u8');
+    var pr2 = v.play(); if (pr2 && pr2.catch) pr2.catch(function () { });
+    // Aucune image au bout de 12 s : on passe à la méthode suivante.
+    setTimeout(function () { if (M === mine && !M.v2fail && v.readyState < 2 && !triedTs) fail(); }, 12000);
+  }
+  function mpxDirector() {
+    clearTimeout(mpxT);
+    if (!M) return;
+    var mine = M;
+    if (!FOOT.hasKey()) { mpxT = setTimeout(mpxDirector, 60000); return; }
+    FOOT.fixtures(0).then(function (fx) {
+      var cand = fx.filter(function (f) { return FOOT.isLive(f) || Math.abs(f.kickoff - Date.now()) < 20 * 60000; });
+      return broadcasts(cand).then(function (bm) {
+        if (M !== mine) return;
+        [0, 1].forEach(function (i) {
+          var ch = M.ch[i];
+          M.fx[i] = cand.filter(function (f) { return (bm[f.id] || []).some(function (b) { return b.ch.id === ch.id || (b.ch.display || '') === (ch.display || ''); }); })[0] || null;
+        });
+        var watched = M.fx.filter(Boolean);
+        var wait = watched.length ? FOOT.pollInterval(watched) : 120000;
+        return FOOT.liveScores(wait - 5000).then(function (l) {
+          if (M !== mine) return;
+          var byId = {}; l.forEach(function (f) { byId[f.id] = f; });
+          var switched = false;
+          [0, 1].forEach(function (i) {
+            var f = M.fx[i] && byId[M.fx[i].id]; if (!f) return;
+            M.fx[i] = f;
+            var tot = (f.hg || 0) + (f.ag || 0);
+            if (M.totals[i] != null && tot > M.totals[i]) {
+              M.flash[i] = '⚽ BUT !  ' + scoreTxt(f);
+              (function (k) { setTimeout(function () { if (M === mine) { M.flash[k] = null; mpxDraw(); } }, 10000); })(i);
+              if (M.director && i !== M.active && Date.now() - M.manualAt > 180000) { M.active = i; M.focus = true; switched = true; }
+            }
+            M.totals[i] = tot;
+          });
+          if (switched) mpxOpen(); else mpxDraw();
+          mpxT = setTimeout(mpxDirector, wait);
+        });
+      });
+    }).catch(function () { mpxT = setTimeout(mpxDirector, 120000); });
+  }
+  function mpxKey(k) {
+    if (k === K.BACK || k === K.ESC || k === K.BKSP || k === K.STOP) {
+      var ch = M.ch[M.active], list = M.list;
+      clearTimeout(mpxT); v2stop(); engine.close(); M = null;
+      $('#mpx').classList.add('hidden'); $('#mpx').innerHTML = ''; document.body.classList.remove('mpx');
+      playLive(ch, list, null);
+      return;
+    }
+    if (k === K.LEFT || k === K.RIGHT) { M.active = 1 - M.active; M.manualAt = Date.now(); mpxOpen(); }
+    else if (k === K.ENTER) { M.focus = !M.focus; mpxOpen(); }
+    else if (k === K.DOWN) { M.director = !M.director; mpxDraw(); toast('Réalisateur ' + (M.director ? 'activé : bascule automatique sur les buts' : 'désactivé')); }
+  }
+
   // ---------------- clavier / télécommande ----------------
   document.addEventListener('keydown', function (ev) {
     var k = ev.keyCode;
     if (introOn) { ev.preventDefault(); endIntro(); return; }
+    if (bannerOk && k === K.ENTER && !$('#banner').classList.contains('hidden')) { ev.preventDefault(); var fn = bannerOk; bannerOk = null; $('#banner').classList.add('hidden'); if (P) closePlayerQuiet(); fn(); return; }
     if (!$('#yt').classList.contains('hidden')) { if (k === K.BACK || k === K.ESC || k === K.BKSP) { ev.preventDefault(); closeTrailer(); } return; }
+    if (M) { ev.preventDefault(); if (!$('#opts').classList.contains('hidden')) optsKey(k); else mpxKey(k); return; }
     if (P) { ev.preventDefault(); playerKey(k); return; }
     var ae = document.activeElement;
     if (ae && ae.tagName === 'INPUT') {
@@ -1184,7 +1579,7 @@
 
   function tick() { var d = new Date(); $('#clock').textContent = (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
   tick(); setInterval(tick, 15000);
-  window.ADITV = { go: go, state: function () { return { screen: stack.length ? stack[stack.length - 1].name : null, playing: !!P, focus: cur ? cur.textContent : null }; } };
+  window.ADITV = { go: go, state: function () { return { screen: stack.length ? stack[stack.length - 1].name : null, playing: !!P, mpx: !!M, focus: cur ? cur.textContent : null }; } };
   // ---------------- ouverture (mêmes calques, même son et même rythme que sur Fire TV) ----------------
   var introOn = false, introDone = null, introAudio = null;
   function seg(p, a, b) { return Math.max(0, Math.min(1, (p - a) / (b - a))); }
@@ -1233,6 +1628,7 @@
   function start() {
     if (!acc) { go('login'); return; }
     go('home');
+    setTimeout(footWatch, 15000);
     var last = load('lastLive', null);
     if (load('startLast', false) && last && last.ch) {
       // Dernière chaîne : la liste de sa famille sert au zapping.

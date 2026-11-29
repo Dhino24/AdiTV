@@ -41,6 +41,14 @@ port 26101 → activez l'interrupteur de connexion. La TV apparaît dans la list
 ADI TV apparaît dans **Accueil → Applications** de la TV. Au premier lancement : adresse du serveur, identifiant et
 mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 
+## Nouveautés 1.3 (étape 3)
+
+- **FootAdi** (icône ballon dans le menu) : matchs d'hier à J+5 et « Mes équipes », compétitions et équipes suivies comme sur Fire TV ; pour chaque match : où le regarder dans l'abonnement (guide des chaînes de sport, sinon diffuseur habituel), « Me rappeler le match », buts, **compositions sur le terrain**, **classements** (football-data.org).
+- **Alertes de but** de vos équipes et **rappels de coup d'envoi** (bandeau, même pendant un film ; OK pour regarder la chaîne). Relevé des scores adapté au quota gratuit (100 requêtes/jour).
+- **Soir de match** en tête de l'accueil quand une de vos équipes joue (en direct ou dans les 3 h).
+- **Multiplex** (direct → OK → Options → Multiplex) : 2 chaînes à l'écran, ◀ ▶ pour passer le son et l'écran principal, OK plein écran, ▼ réalisateur (bascule automatique sur le match où il y a but). La 2e image utilise le lecteur web de la TV ; si le téléviseur refuse deux vidéos à la fois, le 2e écran affiche le score du match et le réalisateur bascule l'image principale à chaque but.
+- Réglages → FootAdi : clés API-Football et football-data.org, équipes suivies.
+
 ## Nouveautés 1.2 (étape 2)
 
 - **Ouverture animée** (même logo, même son et même rythme que sur Fire TV) ; Réglages → Démarrage : image et son, image seule ou désactivée. Une touche la passe.
