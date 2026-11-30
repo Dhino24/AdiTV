@@ -86,6 +86,7 @@ table.facts2 td { padding: 8px 30px 8px 0; font-size: 25px; } table.facts2 td:fi
 #osd-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.25); overflow: hidden; } #osd-fill { display: block; height: 100%; width: 0; background: #22D3C5; }
 #osd-times { display: flex; justify-content: space-between; margin-top: 14px; font-size: 24px; color: #C3CED8; }
 #osd.live #osd-bar, #osd.live #osd-pos, #osd.live #osd-dur { visibility: hidden; }
+.repaint { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 29; background: rgba(0,0,0,0.01); pointer-events: none; }
 #spinner { position: absolute; left: 920px; top: 500px; width: 80px; height: 80px; border-radius: 50%; border: 8px solid rgba(255,255,255,0.15); border-top-color: #22D3C5; z-index: 30; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 #toast { position: absolute; left: 50%; bottom: 290px; transform: translateX(-50%); max-width: 1400px; background: rgba(16,28,40,0.96); border: 2px solid rgba(255,255,255,0.15);

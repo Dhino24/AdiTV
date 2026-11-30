@@ -49,6 +49,7 @@ mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 - **Bandes-annonces** : lues dans ADI TV grâce au PC. Il faut ADI TV Web lancé, Réglages → Multiplex rempli (adresse + code TV), et **yt-dlp** installé sur le PC : `winget install yt-dlp` (puis relancer ADI TV Web). Si une bande-annonce ne marche plus un jour : `yt-dlp -U` sur le PC.
 - **Classements** : la forme (5 derniers matchs) s'affiche avec des pastilles ✓ / = / ✕, le plus récent souligné.
 - Corrections : ligne sélectionnée illisible en thème OLED noir ; affiches collées au bord gauche.
+- 1.5.1 : le point gris au centre de l'image (reste du cercle de chargement) est retiré de la page au lieu d'être seulement masqué.
 - Si l'installation échoue après cette version, c'est le petit service des tuiles : prévenez-moi, il se retire facilement.
 
 ## Multiplex avec image (1.4.1)

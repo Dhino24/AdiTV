@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.5.0';
+  var VERSION = '1.5.1';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -48,11 +48,23 @@
   var toastT;
   function toast(t, ms) { var e = $('#toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(function () { e.classList.add('hidden'); }, ms || 3500); }
   // Indicateur de chargement : affiché seulement si l'attente dure (> 0,6 s), masqué dès que l'image avance.
+  // Sur la TV, un élément simplement masqué au-dessus de la vidéo peut laisser une trace (point gris au centre) :
+  // le cercle est donc créé à la demande, retiré de la page, puis la zone est redessinée.
   var spinT = null;
+  function spinOn() { return !!document.getElementById('spinner'); }
   function spinner(on) {
     clearTimeout(spinT);
-    if (!on) { $('#spinner').classList.add('hidden'); return; }
-    spinT = setTimeout(function () { $('#spinner').classList.remove('hidden'); }, 600);
+    if (!on) {
+      var sp = document.getElementById('spinner');
+      if (sp) {
+        sp.style.animation = 'none'; sp.style.visibility = 'hidden';
+        if (sp.parentNode) sp.parentNode.removeChild(sp);
+        var w = document.createElement('div'); w.className = 'repaint'; document.body.appendChild(w);
+        setTimeout(function () { if (w.parentNode) w.parentNode.removeChild(w); }, 120);
+      }
+      return;
+    }
+    spinT = setTimeout(function () { if (!spinOn()) { var d = document.createElement('div'); d.id = 'spinner'; document.body.appendChild(d); } }, 600);
   }
 
   // ---------------- fournisseur (API Xtream) ----------------
@@ -1404,7 +1416,7 @@
           av.setListener({
             onbufferingstart: function () { spinner(true); bufAt = Date.now(); },
             onbufferingcomplete: function () { spinner(false); bufAt = 0; },
-            oncurrentplaytime: function (ms) { if (P) P.pos = ms; if (bufAt || !$('#spinner').classList.contains('hidden')) { bufAt = 0; spinner(false); } },
+            oncurrentplaytime: function (ms) { if (P) P.pos = ms; if (bufAt || spinOn()) { bufAt = 0; spinner(false); } },
             onstreamcompleted: function () { onEnded(); },
             onerror: function (e) { spinner(false); onErr(String(e)); },
             onevent: function () { }, ondrmevent: function () { },
