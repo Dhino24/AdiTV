@@ -46,6 +46,13 @@ La TV Samsung ne lit qu'une vidéo à la fois : ADI TV Web assemble les deux cha
 (ffmpeg requis). Réglages → « Multiplex sur la TV Samsung » : code TV à 6 chiffres et adresse à saisir sur la TV.
 Compter un PC récent : deux flux décodés et une image 1080p encodée en direct.
 
+## Nouveau style 1.3 (téléphone d'abord)
+
+- Effet verre (panneaux translucides et floutés), boutons pilule, barre d'onglets flottante en bas (Accueil, Films, Séries, Direct, Rechercher), Ma liste et Réglages en haut à droite.
+- Accueil : grandes photos bord à bord qui défilent (glisser du doigt), fiche avec photo plein cadre.
+- Sur ordinateur, la barre d'onglets se place en haut.
+- **Comme une appli** : sur iPhone, Safari → Partager → « Sur l'écran d'accueil » ; sur Android, Chrome → ⋮ → « Ajouter à l'écran d'accueil ». ADI TV s'ouvre alors en plein écran, avec sa propre icône.
+
 ## Bandes-annonces pour la TV Samsung (1.2)
 
 La TV Samsung ne sait pas lire YouTube dans une appli. ADI TV Web récupère la vidéo de la bande-annonce avec **yt-dlp** et la transmet à la TV (protégé par le code TV).

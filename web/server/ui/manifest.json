@@ -1,0 +1,11 @@
+{
+  "name": "ADI TV",
+  "short_name": "ADI TV",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#05090F",
+  "theme_color": "#05090F",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

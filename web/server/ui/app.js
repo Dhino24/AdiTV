@@ -33,17 +33,35 @@ async function api(path, opts = {}) {
 const fmtTime = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const hhmm = t => new Date(t * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const errBox = e => el('p', { class: 'err', text: e.message || String(e) });
+// Icônes (tracés fixes, jamais de données du fournisseur).
+const ICONS = {
+  play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  film: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="m10.5 9.5 4.5 2.5-4.5 2.5z" fill="currentColor"/>',
+  restart: '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4.5v4h4"/>', star: '<path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+};
+function icon(n) { const t = document.createElement('template'); t.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; return t.content.firstChild; }
+const pill = (cls, ic, text, onclick) => el('button', { class: 'btn' + (cls ? ' ' + cls : ''), onclick }, ic ? icon(ic) : null, text ? el('span', { text }) : null);
+// Fond d'ambiance flouté (donne sa couleur au verre).
+function setAmbient(url) { const a = $('#ambient'), u = safeUrl(url); a.classList.toggle('none', !u); a.style.backgroundImage = u ? `url("${u}")` : ''; }
+function setHero(on) { document.body.classList.toggle('has-hero', !!on); onScroll(); }
+function onScroll() { $('#top').classList.toggle('scrolled', window.scrollY > (document.body.classList.contains('has-hero') ? 120 : 6)); }
+window.addEventListener('scroll', onScroll, { passive: true });
+const title = t => el('h1', { class: 'page-title', text: t });
 
 // ---------------- routage ----------------
 const routes = { '': home, films: () => browse('movie'), series: () => browse('series'), direct: live, recherche: search, liste: myList, reglages: settings, film: movieDetail, serie: seriesDetail };
 async function route() {
   if (!state.st) state.st = await api('/api/state').catch(() => ({}));
   const st = state.st;
-  $('#top').hidden = !(st.configured && st.authed);
+  $('#top').hidden = $('#nav').hidden = !(st.configured && st.authed);
+  setHero(false); setAmbient('');
   if (!st.configured) return setup();
   if (!st.authed) return login();
   const [r, arg] = location.hash.replace(/^#\/?/, '').split('/');
-  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === (r || 'home')));
+  const cur = r === 'film' ? 'films' : r === 'serie' ? 'series' : (r || 'home');
+  document.querySelectorAll('#nav a, .top-actions a').forEach(a => a.classList.toggle('on', a.dataset.r === cur));
   show(el('div', { class: 'loading', text: 'Chargement…' }));
   window.scrollTo(0, 0);
   try { await (routes[r] || home)(decodeURIComponent(arg || '')); } catch (e) { show(errBox(e)); }
@@ -105,14 +123,41 @@ function rowSection(title, items, mk = card, wide = false) {
 }
 
 // ---------------- accueil ----------------
+function heroCarousel(items) {
+  const dots = el('div', { class: 'dots' }, items.map((_, i) => el('i', { class: i ? '' : 'on' })));
+  const slides = el('div', { class: 'slides' }, items.map(it => {
+    const href = (it.kind === 'movie' ? '#/film/' : '#/serie/') + it.id;
+    const meta = [it.kind === 'movie' ? 'Film' : 'Série', it.year && String(it.year).slice(0, 4), it.genre && it.genre.split(/[,/]/)[0].trim(), it.rating ? '★ ' + Number(it.rating).toFixed(1) : ''].filter(Boolean).join('  ·  ');
+    const play = it.kind === 'movie' ? () => playVod({ kind: 'movie', id: it.id, ext: it.ext || 'mp4', title: it.name, image: it.image, start: 0 }) : () => { location.hash = href; };
+    return el('div', { class: 'slide' }, el('div', { class: 'bgimg', bg: it.image }),
+      el('div', { class: 'kicker', text: 'Nouveau sur ADI TV' }), el('h1', { text: it.name }), el('div', { class: 'meta', text: meta }),
+      el('div', { class: 'actions' }, pill('', 'play', it.kind === 'movie' ? 'Lecture' : 'Épisodes', play), el('a', { class: 'btn ghost', href }, icon('info'), el('span', { text: 'Infos' }))));
+  }));
+  let idx = 0, touched = false;
+  slides.addEventListener('scroll', () => {
+    const i = Math.round(slides.scrollLeft / slides.clientWidth);
+    if (i !== idx && items[i]) { idx = i; [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i)); setAmbient(items[i].image); }
+  }, { passive: true });
+  ['touchstart', 'pointerdown', 'wheel'].forEach(ev => slides.addEventListener(ev, () => { touched = true; }, { passive: true }));
+  const timer = setInterval(() => {
+    if (!slides.isConnected) return clearInterval(timer);
+    if (touched || document.hidden || !player.hidden) return;
+    slides.scrollTo({ left: ((idx + 1) % items.length) * slides.clientWidth, behavior: 'smooth' });
+  }, 6500);
+  return el('section', { class: 'hero' }, slides, items.length > 1 ? dots : null);
+}
+
 async function home() {
   const [resume, movies, series, favs, wl] = await Promise.all([
     api('/api/resume').catch(() => []), api('/api/items?type=movie&sort=recent&limit=40').catch(() => []),
     api('/api/items?type=series&sort=recent&limit=40').catch(() => []), api('/api/list/favorites').catch(() => []), api('/api/list/watchlist').catch(() => [])]);
-  const hero = movies.find(m => m.image) || series.find(s => s.image);
+  const picks = [];
+  for (let i = 0; picks.length < 6 && (i < movies.length || i < series.length); i++) {
+    if (movies[i] && movies[i].image) picks.push(movies[i]);
+    if (series[i] && series[i].image && picks.length < 6) picks.push(series[i]);
+  }
   const parts = [];
-  if (hero) parts.push(el('section', { class: 'hero' }, el('div', { class: 'bgimg', bg: hero.image }), el('div', { class: 'kicker', text: 'Ajouté récemment' }), el('h1', { text: hero.name }),
-    el('div', { class: 'actions' }, el('a', { class: 'btn', href: (hero.kind === 'movie' ? '#/film/' : '#/serie/') + hero.id, text: '▶  Voir la fiche' }))));
+  if (picks.length) { parts.push(heroCarousel(picks)); setHero(true); setAmbient(picks[0].image); }
   parts.push(rowSection('Reprendre la lecture', resume, r => card({ name: r.title, image: r.image }, {
     land: true, progress: r.dur ? r.pos / r.dur : 0, sub: (r.subtitle ? r.subtitle + ' · ' : '') + 'reste ' + fmtTime(r.dur - r.pos),
     onclick: () => r.key.startsWith('movie:') ? playVod({ kind: 'movie', id: r.key.slice(6), ext: r.ext, title: r.title, image: r.image, start: r.pos })
@@ -131,20 +176,22 @@ async function browse(kind) {
   const cats = await api('/api/categories?type=' + kind);
   const label = kind === 'movie' ? 'Films' : 'Séries';
   const grid = el('div', { class: 'grid' });
-  const chips = el('div', { class: 'chips' });
-  const filter = el('input', { class: 'search', placeholder: 'Filtrer dans la liste…', style: 'max-width:380px;margin-bottom:14px' });
+  const chips = el('div', { class: 'chips sticky' });
+  const filter = el('input', { class: 'search', placeholder: 'Filtrer dans la liste…', 'aria-label': 'Filtrer' });
   let current = [];
   const draw = () => { const q = filter.value.trim().toLowerCase(); grid.replaceChildren(...current.filter(i => !q || i.name.toLowerCase().includes(q)).slice(0, 400).map(i => card(i))); };
   filter.oninput = draw;
+  let seq = 0;
   const load = async (cat, chip) => {
+    const mine = ++seq;
     chips.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === chip));
     grid.replaceChildren(el('div', { class: 'loading', text: 'Chargement…' }));
-    try { current = await api(`/api/items?type=${kind}` + (cat ? '&cat=' + encodeURIComponent(cat) : '&sort=recent&limit=300')); draw(); }
-    catch (e) { grid.replaceChildren(errBox(e)); }
+    try { const r = await api(`/api/items?type=${kind}` + (cat ? '&cat=' + encodeURIComponent(cat) : '&sort=recent&limit=300')); if (mine !== seq) return; current = r; draw(); }
+    catch (e) { if (mine === seq) grid.replaceChildren(errBox(e)); }
   };
   const first = el('button', { class: 'chip on', text: 'Ajouts récents' }); first.onclick = () => load('', first); chips.append(first);
   for (const c of cats) { const b = el('button', { class: 'chip', text: c.name }); b.onclick = () => load(c.id, b); chips.append(b); }
-  show(el('h1', { text: label }), chips, filter, grid);
+  show(title(label), chips, el('div', { class: 'search-wrap' }, icon('search'), filter), grid);
   load('', first);
 }
 
@@ -157,50 +204,56 @@ async function movieDetail(id) {
   const [m, wl] = await Promise.all([api('/api/movie/' + id), api('/api/list/watchlist')]);
   let inList = wl.some(w => w.key === 'movie:' + id);
   const key = { key: 'movie:' + id, title: m.name, image: m.image, ext: m.ext };
-  const listBtn = el('button', { class: 'btn ghost', text: inList ? '✓ Dans Ma liste' : '+ Ma liste' });
-  listBtn.onclick = async () => { inList = !inList; await toggleList('watchlist', key, inList); listBtn.textContent = inList ? '✓ Dans Ma liste' : '+ Ma liste'; };
+  const listBtn = listToggle(inList, on => toggleList('watchlist', key, on));
   const play = start => playVod({ kind: 'movie', id, ext: m.ext || 'mp4', title: m.name, image: m.image, start });
   const actions = el('div', { class: 'actions' },
-    m.pos > 30 ? el('button', { class: 'btn', onclick: () => play(m.pos), text: '▶  Reprendre à ' + fmtTime(m.pos) }) : el('button', { class: 'btn', onclick: () => play(0), text: '▶  Lecture' }),
-    m.pos > 30 ? el('button', { class: 'btn ghost', onclick: () => play(0), text: '↺ Depuis le début' }) : null,
-    listBtn, m.trailer ? el('button', { class: 'btn ghost', onclick: () => trailer(m.trailer), text: '🎞 Bande-annonce' }) : null);
-  show(
-    m.backdrop ? el('section', { class: 'hero', style: 'min-height:34vh' }, el('div', { class: 'bgimg', bg: m.backdrop })) : null,
-    el('div', { class: 'detail' }, m.image ? el('img', { class: 'poster', src: safeUrl(m.image), alt: '' }) : el('div'),
-      el('div', {}, el('div', { class: 'kicker', text: 'Film' }), el('h1', { text: m.name }),
-        el('div', { class: 'facts' }, [String(m.year || '').slice(0, 4), m.genre, m.duration, m.rating ? '★ ' + Number(m.rating).toFixed(1) : ''].filter(Boolean).map(t => el('span', { text: t }))),
-        el('p', { class: 'sub', text: m.plot || '' }), actions,
-        m.cast ? el('p', { class: 'muted' }, el('b', { text: 'Avec : ' }), m.cast) : null, m.director ? el('p', { class: 'muted' }, el('b', { text: 'Réalisation : ' }), m.director) : null)));
+    m.pos > 30 ? pill('', 'play', 'Reprendre · ' + fmtTime(m.pos), () => play(m.pos)) : pill('', 'play', 'Lecture', () => play(0)),
+    m.pos > 30 ? pill('ghost round', 'restart', '', () => play(0)) : null,
+    listBtn, m.trailer ? pill('ghost', 'film', 'Bande-annonce', () => trailer(m.trailer)) : null);
+  detailPage(m, 'Film', [String(m.year || '').slice(0, 4), m.genre, m.duration, m.rating ? '★ ' + Number(m.rating).toFixed(1) : ''], actions,
+    [m.cast ? el('p', { class: 'people' }, el('b', { text: 'Avec  ' }), m.cast) : null, m.director ? el('p', { class: 'people' }, el('b', { text: 'Réalisation  ' }), m.director) : null]);
+}
+// Fiche : photo plein cadre en haut, contenu posé dessus.
+function detailPage(o, kind, facts, actions, extra, after) {
+  const bg = o.backdrop || o.image;
+  setHero(true); setAmbient(bg);
+  show(el('section', { class: 'dhero' }, el('div', { class: 'bgimg', bg })),
+    el('div', { class: 'sheet' }, o.image ? el('img', { class: 'detail-poster', src: safeUrl(o.image), alt: '' }) : el('div'),
+      el('div', {}, el('div', { class: 'kicker', text: kind }), el('h1', { text: o.name }),
+        el('div', { class: 'facts' }, facts.filter(Boolean).map(t => el('span', { text: t }))), actions,
+        el('p', { class: 'sub', text: o.plot || '' }), extra),
+      after ? el('div', { class: 'after' }, after) : null));
+}
+function listToggle(inList, save) {
+  const b = el('button', { class: 'btn ghost' });
+  const draw = () => b.replaceChildren(icon(inList ? 'check' : 'plus'), el('span', { text: inList ? 'Dans Ma liste' : 'Ma liste' }));
+  b.onclick = async () => { inList = !inList; draw(); try { await save(inList); } catch (e) { inList = !inList; draw(); } };
+  draw(); return b;
 }
 
 async function seriesDetail(id) {
   const [s, wl] = await Promise.all([api('/api/series/' + id), api('/api/list/watchlist')]);
   let inList = wl.some(w => w.key === 'series:' + id);
-  const listBtn = el('button', { class: 'btn ghost', text: inList ? '✓ Dans Ma liste' : '+ Ma liste' });
-  listBtn.onclick = async () => { inList = !inList; await toggleList('watchlist', { key: 'series:' + id, title: s.name, image: s.image }, inList); listBtn.textContent = inList ? '✓ Dans Ma liste' : '+ Ma liste'; };
+  const listBtn = listToggle(inList, on => toggleList('watchlist', { key: 'series:' + id, title: s.name, image: s.image }, on));
   const seasons = [...new Set(s.episodes.map(e => e.season))];
   const list = el('div');
-  const tabs = el('div', { class: 'seasons' });
+  const tabs = el('div', { class: 'chips seasons' });
   const eps = s.episodes;
   const playEp = (e, start) => playVod({ kind: 'series', id: e.id, ext: e.ext || 'mp4', title: s.name, subtitle: `S${e.season} É${e.num} · ${e.title}`, image: e.image || s.image, seriesId: id, start, queue: eps, series: s });
   const showSeason = (n, chip) => {
     tabs.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === chip));
     list.replaceChildren(...eps.filter(e => e.season === n).map(e => el('button', { class: 'ep', onclick: () => playEp(e, e.pos > 30 ? e.pos : 0) },
       el('div', { class: 'th', bg: e.image || s.image }, e.pos > 30 ? el('div', { class: 'bar' }, el('i', { style: 'width:50%' })) : null),
-      el('div', {}, el('div', { style: 'font-weight:700', text: `${e.num}. ${e.title}` }), el('div', { class: 'muted', text: [e.duration, e.pos > 30 ? 'reprendre à ' + fmtTime(e.pos) : ''].filter(Boolean).join(' · ') }),
-        el('div', { class: 'sub', style: 'font-size:14px', text: (e.plot || '').slice(0, 220) })))));
+      el('div', {}, el('div', { class: 'et', text: `${e.num}. ${e.title}` }), el('div', { class: 'ed', text: [e.duration, e.pos > 30 ? 'reprendre à ' + fmtTime(e.pos) : ''].filter(Boolean).join(' · ') }),
+        el('div', { class: 'ep-plot', text: (e.plot || '').slice(0, 220) })))));
   };
   seasons.forEach((n, i) => { const c = el('button', { class: 'chip' + (i ? '' : ' on'), text: 'Saison ' + n }); c.onclick = () => showSeason(n, c); tabs.append(c); });
   const resumeEp = eps.find(e => e.pos > 30) || eps[0];
-  show(
-    s.backdrop ? el('section', { class: 'hero', style: 'min-height:34vh' }, el('div', { class: 'bgimg', bg: s.backdrop })) : null,
-    el('div', { class: 'detail' }, s.image ? el('img', { class: 'poster', src: safeUrl(s.image), alt: '' }) : el('div'),
-      el('div', {}, el('div', { class: 'kicker', text: 'Série' }), el('h1', { text: s.name }),
-        el('div', { class: 'facts' }, [String(s.year || '').slice(0, 4), s.genre, seasons.length + ' saison' + (seasons.length > 1 ? 's' : ''), s.rating ? '★ ' + Number(s.rating).toFixed(1) : ''].filter(Boolean).map(t => el('span', { text: t }))),
-        el('p', { class: 'sub', text: s.plot || '' }),
-        el('div', { class: 'actions' }, resumeEp ? el('button', { class: 'btn', onclick: () => playEp(resumeEp, resumeEp.pos > 30 ? resumeEp.pos : 0), text: (resumeEp.pos > 30 ? '▶  Reprendre ' : '▶  Lecture ') + `S${resumeEp.season} É${resumeEp.num}` }) : null, listBtn),
-        s.cast ? el('p', { class: 'muted' }, el('b', { text: 'Avec : ' }), s.cast) : null)),
-    tabs, list);
+  const actions = el('div', { class: 'actions' },
+    resumeEp ? pill('', 'play', (resumeEp.pos > 30 ? 'Reprendre ' : 'Lecture ') + `S${resumeEp.season} É${resumeEp.num}`, () => playEp(resumeEp, resumeEp.pos > 30 ? resumeEp.pos : 0)) : null,
+    listBtn, s.trailer ? pill('ghost', 'film', 'Bande-annonce', () => trailer(s.trailer)) : null);
+  detailPage(s, 'Série', [String(s.year || '').slice(0, 4), s.genre, seasons.length + ' saison' + (seasons.length > 1 ? 's' : ''), s.rating ? '★ ' + Number(s.rating).toFixed(1) : ''], actions,
+    [s.cast ? el('p', { class: 'people' }, el('b', { text: 'Avec  ' }), s.cast) : null], [tabs, list]);
   if (seasons.length) showSeason(seasons[0], tabs.firstChild);
 }
 
@@ -215,24 +268,28 @@ $('#m-close').onclick = () => { $('#modal').hidden = true; $('#m-body').replaceC
 async function live() {
   const [cats, favs] = await Promise.all([api('/api/categories?type=live'), api('/api/list/favorites')]);
   const favSet = new Set(favs.map(f => f.key));
-  const catBox = el('div', { class: 'cats' });
+  const catBox = el('div', { class: 'chips sticky' });
   const listBox = el('div');
   let channels = [];
+  let seq = 0;
   const showCat = async (cat, chip) => {
+    const mine = ++seq;
     catBox.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === chip));
     listBox.replaceChildren(el('div', { class: 'loading', text: 'Chargement…' }));
     try {
       channels = cat === '__fav' ? favs.map(f => ({ id: f.key.slice(5), name: f.title, image: f.image, kind: 'live' })) : await api('/api/items?type=live&cat=' + encodeURIComponent(cat));
+      if (mine !== seq) return;
       listBox.replaceChildren(...channels.slice(0, 500).map(ch => {
         const now = el('div', { class: 'now', text: '' });
-        const star = el('button', { class: 'star' + (favSet.has('live:' + ch.id) ? ' on' : ''), title: 'Favori', text: '★' });
+        const star = el('button', { class: 'star' + (favSet.has('live:' + ch.id) ? ' on' : ''), title: 'Favori', 'aria-label': 'Favori' }, icon('star'));
         star.onclick = async ev => { ev.stopPropagation(); const on = !favSet.has('live:' + ch.id); on ? favSet.add('live:' + ch.id) : favSet.delete('live:' + ch.id); star.classList.toggle('on', on); await toggleList('favorites', { key: 'live:' + ch.id, title: ch.name, image: ch.image }, on); };
-        const row = el('button', { class: 'ch', onclick: () => playLive(ch, channels) }, el('div', { class: 'logo', bg: ch.image }), el('div', {}, el('div', { style: 'font-weight:600', text: ch.name }), now), star);
+        const row = el('button', { class: 'ch', onclick: () => playLive(ch, channels) }, el('div', { class: 'logo', bg: ch.image }), el('div', { style: 'min-width:0' }, el('div', { class: 'cn', text: ch.name }), now), star);
         row.dataset.id = ch.id; row._now = now;
         return row;
       }));
       // « Maintenant » pour les premières chaînes visibles (requêtes espacées).
       for (const row of [...listBox.children].slice(0, 25)) {
+        if (mine !== seq) break;
         api('/api/epg/' + row.dataset.id).then(p => { const n = p.find(x => x.start <= Date.now() / 1000 && x.end > Date.now() / 1000) || p[0]; if (n) row._now.textContent = hhmm(n.start) + '  ' + n.title; }).catch(() => {});
         await new Promise(r => setTimeout(r, 60));
       }
@@ -241,13 +298,13 @@ async function live() {
   const favChip = el('button', { class: 'chip', text: '★ Favoris' }); favChip.onclick = () => showCat('__fav', favChip);
   catBox.append(favChip);
   cats.forEach(c => { const b = el('button', { class: 'chip', text: c.name }); b.onclick = () => showCat(c.id, b); catBox.append(b); });
-  show(el('h1', { text: 'En direct' }), el('div', { class: 'live' }, catBox, listBox));
+  show(title('En direct'), el('div', { class: 'live-cols' }, catBox, listBox));
   if (favs.length) showCat('__fav', favChip); else if (cats[0]) showCat(cats[0].id, catBox.children[1]);
 }
 
 // ---------------- recherche / ma liste / réglages ----------------
 async function search() {
-  const input = el('input', { class: 'search', placeholder: 'Un film, une série, une chaîne…', autofocus: true });
+  const input = el('input', { class: 'search', type: 'search', placeholder: 'Un film, une série, une chaîne…', autofocus: true, 'aria-label': 'Rechercher' });
   const out = el('div');
   let t;
   input.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
@@ -259,21 +316,21 @@ async function search() {
       out.replaceChildren(...[
         by('movie').length ? el('section', {}, el('h2', { text: 'Films' }), el('div', { class: 'grid' }, by('movie').map(i => card(i)))) : null,
         by('series').length ? el('section', {}, el('h2', { text: 'Séries' }), el('div', { class: 'grid' }, by('series').map(i => card(i)))) : null,
-        by('live').length ? el('section', {}, el('h2', { text: 'Chaînes' }), el('div', {}, by('live').map(ch => el('button', { class: 'ch', onclick: () => playLive(ch, by('live')) }, el('div', { class: 'logo', bg: ch.image }), el('div', { text: ch.name }), el('span'))))) : null,
+        by('live').length ? el('section', {}, el('h2', { text: 'Chaînes' }), el('div', {}, by('live').map(ch => el('button', { class: 'ch', onclick: () => playLive(ch, by('live')) }, el('div', { class: 'logo', bg: ch.image }), el('div', { class: 'cn', text: ch.name }), el('span'))))) : null,
         res.length ? null : el('p', { class: 'muted', text: 'Aucun résultat.' }),
       ].filter(Boolean));
     } catch (e) { out.replaceChildren(errBox(e)); }
   }, 350); };
-  show(el('h1', { text: 'Rechercher' }), input, out);
+  show(title('Rechercher'), el('div', { class: 'search-wrap' }, icon('search'), input), out);
   input.focus();
 }
 async function myList() {
   const [wl, favs] = await Promise.all([api('/api/list/watchlist'), api('/api/list/favorites')]);
   const items = wl.map(w => ({ kind: w.key.split(':')[0], id: w.key.split(':')[1], name: w.title, image: w.image }));
-  show(el('h1', { text: 'Ma liste' }),
+  show(title('Ma liste'),
     items.length ? el('div', { class: 'grid' }, items.map(i => card(i))) : el('p', { class: 'muted', text: 'Ajoutez des films et des séries avec « + Ma liste » sur leur fiche.' }),
     el('h2', { text: 'Chaînes favorites' }),
-    favs.length ? el('div', {}, favs.map(f => { const ch = { id: f.key.slice(5), name: f.title, image: f.image }; return el('button', { class: 'ch', onclick: () => playLive(ch, favs.map(x => ({ id: x.key.slice(5), name: x.title, image: x.image }))) }, el('div', { class: 'logo', bg: f.image }), el('div', { text: f.title }), el('span')); }))
+    favs.length ? el('div', {}, favs.map(f => { const ch = { id: f.key.slice(5), name: f.title, image: f.image }; return el('button', { class: 'ch', onclick: () => playLive(ch, favs.map(x => ({ id: x.key.slice(5), name: x.title, image: x.image }))) }, el('div', { class: 'logo', bg: f.image }), el('div', { class: 'cn', text: f.title }), el('span')); }))
       : el('p', { class: 'muted', text: 'Touchez ★ à côté d\'une chaîne dans « Direct ».' }));
 }
 async function settings() {
@@ -286,7 +343,7 @@ async function settings() {
   api('/api/tvcode').then(r => { tvc.textContent = 'Code TV : ' + r.code + '   ·   Adresse : ' + ((r.addrs || [])[0] || 'http://<adresse du PC>:8790') + (r.ffmpeg ? '' : '   ·   ⚠ installez ffmpeg sur le PC'); }).catch(e => { tvc.textContent = e.message; });
   const compat = el('input', { type: 'checkbox', id: 'cp' }); compat.checked = !!state.prefs.compat;
   compat.onchange = () => { state.prefs.compat = compat.checked; savePrefs(); };
-  show(el('h1', { text: 'Réglages' }),
+  show(title('Réglages'),
     el('div', { class: 'panel' }, el('h2', { style: 'margin-top:0', text: 'Abonnement' }),
       acc.error ? errBox(acc.error) : el('table', { class: 'facts2' },
         el('tr', {}, el('td', { text: 'Santé' }), el('td', {}, el('span', { class: 'health', style: 'background:' + health[0] }), health[1])),
@@ -297,7 +354,7 @@ async function settings() {
       (state.st.addrs || []).length ? el('p', {}, 'Ouvrez dans le navigateur (même Wi-Fi) : ', ...state.st.addrs.map(a => el('b', { style: 'margin-right:12px', text: a })))
         : el('p', { class: 'muted', text: 'Adresse du PC sur le réseau local introuvable.' }),
       el('p', { class: 'muted', text: 'Astuce téléphone / iPad : « Ajouter à l\'écran d\'accueil » pour l\'avoir comme une appli. Hors de la maison : voir le guide (Tailscale).' }),
-      state.st.autostartSupported ? el('label', { style: 'display:flex;gap:10px;align-items:center' }, (() => { const c = el('input', { type: 'checkbox' }); c.checked = !!state.st.autostart;
+      state.st.autostartSupported ? el('label', { class: 'toggle' }, (() => { const c = el('input', { type: 'checkbox' }); c.checked = !!state.st.autostart;
         c.onchange = async () => { try { const r = await api('/api/autostart', { method: 'POST', body: { on: c.checked } }); state.st.autostart = r.on; } catch (e) { c.checked = !c.checked; alert(e.message); } }; return c; })(),
         'Lancer ADI TV Web au démarrage de Windows (sans fenêtre)') : null),
     el('div', { class: 'panel', style: 'margin-top:16px' }, el('h2', { style: 'margin-top:0', text: 'Multiplex sur la TV Samsung' }),
@@ -305,7 +362,7 @@ async function settings() {
       tvc = el('p', { class: 'sub', text: 'Chargement…' }),
       el('button', { class: 'btn ghost small', text: 'Nouveau code', onclick: async () => { const r = await api('/api/tvcode', { method: 'POST' }); tvc.textContent = 'Code TV : ' + r.code; } })),
     el('div', { class: 'panel', style: 'margin-top:16px' }, el('h2', { style: 'margin-top:0', text: 'Lecture' }),
-      el('label', { style: 'display:flex;gap:10px;align-items:center' }, compat, 'Toujours utiliser le mode compatible (conversion ffmpeg sur le PC)'),
+      el('label', { class: 'toggle' }, compat, 'Toujours utiliser le mode compatible (conversion ffmpeg sur le PC)'),
       el('p', { class: state.st.ffmpeg ? 'ok' : 'warn', text: state.st.ffmpeg ? 'ffmpeg est installé sur le PC : le mode compatible est disponible (son Dolby/AC3, formats MKV/AVI).' : 'ffmpeg n\'est pas installé sur le PC : sans lui, certains films peuvent être muets (son Dolby) ou illisibles. Voir le guide.' }),
       el('p', { class: 'muted', text: 'Chaque appareil qui regarde utilise une connexion de votre abonnement.' })),
     el('div', { class: 'panel', style: 'margin-top:16px' }, el('h2', { style: 'margin-top:0', text: 'Catalogue et session' }),
