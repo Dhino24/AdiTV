@@ -41,6 +41,14 @@ port 26101 → activez l'interrupteur de connexion. La TV apparaît dans la list
 ADI TV apparaît dans **Accueil → Applications** de la TV. Au premier lancement : adresse du serveur, identifiant et
 mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 
+## Nouveautés 1.6 : thème « Verre »
+
+- Réglages → Thème, veille et confort → **Thème : Verre**. Les autres thèmes restent disponibles.
+- Photos plein cadre (voile plus léger), panneaux et menu en **verre dépoli**, boutons et filtres en **pilules** qui s'illuminent au focus, coins arrondis, halo autour de l'affiche choisie.
+- La **barre du menu** est une pilule de verre qui s'efface quand on descend dans les rangées et revient en remontant.
+- Le flou est calculé une fois par image (la TV ne sait pas flouter en direct) ; si un site d'images refuse, la TV floute elle-même, seulement dans les panneaux.
+- Si la navigation vous paraît moins fluide avec ce thème, revenez au thème Cinéma et dites-le-moi.
+
 ## Nouveautés 1.5
 
 - **4K** : les films et chaînes « 4K / UHD » sont ouverts en mode 4K du lecteur Samsung.
