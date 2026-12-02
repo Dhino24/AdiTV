@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.6.1';
+  var VERSION = '1.6.2';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -392,9 +392,16 @@
     var mine = P, u = pc.url + '/trailer/' + encodeURIComponent(key) + '.mp4?k=' + encodeURIComponent(pc.code);
     engine.open(u, 0, false, function (err) {
       if (P !== mine) return;
-      var x = new XMLHttpRequest(); x.open('GET', pc.url + '/api/tvcheck?k=' + encodeURIComponent(pc.code), true); x.timeout = 6000;
-      x.onload = function () { var j = {}; try { j = JSON.parse(x.responseText); } catch (e) { } toast(x.status !== 200 ? 'Bande-annonce : code TV refusé par le PC (Réglages → Multiplex).' : j.ytdlp === false ? 'Bande-annonce : installez yt-dlp sur le PC (winget install yt-dlp) puis relancez ADI TV Web.' : 'Bande-annonce indisponible (' + err + '). Sur le PC : yt-dlp -U', 8000); };
-      x.onerror = x.ontimeout = function () { toast('Bande-annonce : PC injoignable (ADI TV Web lancé ?).', 7000); };
+      // Le PC explique lui-même ce qui bloque.
+      var x = new XMLHttpRequest(); x.open('GET', u + '&probe=1', true); x.timeout = 50000;
+      x.onload = function () {
+        if (P !== mine) return;
+        var t = String(x.responseText || '').replace(/\s+/g, ' ').trim();
+        if (x.status === 401 || x.status === 403 || x.status === 429) t = 'Bande-annonce : code TV refusé par le PC (Réglages → Multiplex).';
+        else if (x.status < 400) t = 'Bande-annonce : la TV n\'arrive pas à lire cette vidéo (' + err + '). Réessayez.';
+        toast(t.slice(0, 220), 10000);
+      };
+      x.onerror = x.ontimeout = function () { if (P === mine) toast('Bande-annonce : PC injoignable (ADI TV Web lancé ?).', 7000); };
       x.send();
     });
   }

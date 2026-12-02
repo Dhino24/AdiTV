@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -49,20 +51,28 @@ func safeID(id string) bool {
 
 // proxyStream relaie un flux du fournisseur (Range transmis : avance/retour rapides possibles en VOD).
 func (s *Server) proxyStream(w http.ResponseWriter, r *http.Request, upstream, ext string) {
+	s.proxyStreamH(w, r, upstream, ext, nil)
+}
+
+// proxyStreamH relaie un flux en ajoutant des en-têtes imposés par la source (bandes-annonces YouTube).
+func (s *Server) proxyStreamH(w http.ResponseWriter, r *http.Request, upstream, ext string, hdr map[string]string) int {
 	req, _ := http.NewRequestWithContext(r.Context(), http.MethodGet, upstream, nil)
 	req.Header.Set("User-Agent", userAgent)
+	for k, v := range hdr {
+		req.Header.Set(k, v)
+	}
 	if rg := r.Header.Get("Range"); rg != "" {
 		req.Header.Set("Range", rg)
 	}
 	resp, err := s.x.client.Do(req)
 	if err != nil {
 		http.Error(w, "Flux injoignable ("+errKind(err)+")", http.StatusBadGateway)
-		return
+		return http.StatusBadGateway
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
 		http.Error(w, "Le fournisseur refuse le flux (HTTP "+strconv.Itoa(resp.StatusCode)+busyHint(resp.StatusCode)+")", http.StatusBadGateway)
-		return
+		return resp.StatusCode
 	}
 	h := w.Header()
 	ct := contentTypes[ext]
@@ -79,6 +89,7 @@ func (s *Server) proxyStream(w http.ResponseWriter, r *http.Request, upstream, e
 	w.WriteHeader(resp.StatusCode)
 	buf := make([]byte, 256<<10)
 	_, _ = io.CopyBuffer(flushWriter{w}, resp.Body, buf)
+	return resp.StatusCode
 }
 
 func busyHint(code int) string {
@@ -314,12 +325,54 @@ func ytdlpPath() string {
 	return ""
 }
 
-type trailerCache struct {
-	mu sync.Mutex
-	m  map[string]hlsTok
+type trailerInfo struct {
+	url string
+	hdr map[string]string
+	at  time.Time
 }
 
-var trailers = &trailerCache{m: map[string]hlsTok{}}
+type trailerCache struct {
+	mu sync.Mutex
+	m  map[string]trailerInfo
+}
+
+var trailers = &trailerCache{m: map[string]trailerInfo{}}
+
+// Formats lisibles par la TV : un seul fichier MP4 avec image et son, en HTTPS direct (pas de HLS ni DASH).
+const trailerFormat = "best[ext=mp4][protocol=https][vcodec!=none][acodec!=none][height<=1080]/18/best[protocol=https][vcodec!=none][acodec!=none]"
+
+// ytdlpReason traduit la dernière erreur de yt-dlp en message court (jamais d'adresse de flux).
+func ytdlpReason(stderr string) string {
+	low := strings.ToLower(stderr)
+	switch {
+	case strings.Contains(low, "javascript runtime") || strings.Contains(low, "js runtime") || strings.Contains(low, "deno"):
+		return "yt-dlp a besoin de Deno : sur le PC, winget install DenoLand.Deno puis relancez ADI TV Web"
+	case strings.Contains(low, "sign in to confirm") || strings.Contains(low, "not a bot"):
+		return "YouTube bloque temporairement le PC (vérification anti-robot). Réessayez plus tard"
+	case strings.Contains(low, "requested format is not available"):
+		return "aucun format compatible TV pour cette vidéo. Sur le PC : pip install -U yt-dlp"
+	case strings.Contains(low, "video unavailable") || strings.Contains(low, "private video") || strings.Contains(low, "removed"):
+		return "vidéo retirée de YouTube"
+	case strings.Contains(low, "confirm your age"):
+		return "vidéo réservée aux adultes connectés"
+	}
+	last := ""
+	for _, l := range strings.Split(stderr, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "ERROR:") {
+			last = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "ERROR:"))
+		}
+	}
+	if i := strings.Index(last, "http"); i >= 0 {
+		last = strings.TrimSpace(last[:i])
+	}
+	if len(last) > 140 {
+		last = last[:140]
+	}
+	if last == "" {
+		last = "erreur inconnue"
+	}
+	return "yt-dlp : " + last + ". Sur le PC : pip install -U yt-dlp"
+}
 
 func (s *Server) trailer(w http.ResponseWriter, r *http.Request, key string) {
 	yt := ytdlpPath()
@@ -331,21 +384,50 @@ func (s *Server) trailer(w http.ResponseWriter, r *http.Request, key string) {
 	c, ok := trailers.m[key]
 	trailers.mu.Unlock()
 	if !ok || time.Since(c.at) > 90*time.Minute {
-		ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, yt, "-f", "best[ext=mp4][height<=1080][acodec!=none]/best[ext=mp4][acodec!=none]/best", "-g", "--no-warnings", "--no-playlist",
+		cmd := exec.CommandContext(ctx, yt, "-f", trailerFormat, "-j", "--no-playlist", "--no-progress",
 			"https://www.youtube.com/watch?v="+key)
 		hideWindow(cmd)
+		var errb bytes.Buffer
+		cmd.Stderr = &errb
 		outb, err := cmd.Output()
-		u := strings.TrimSpace(strings.SplitN(string(outb), "\n", 2)[0])
-		if err != nil || !strings.HasPrefix(u, "https://") {
-			http.Error(w, "Bande-annonce introuvable (yt-dlp à mettre à jour : yt-dlp -U).", http.StatusBadGateway)
+		var j struct {
+			URL      string            `json:"url"`
+			Protocol string            `json:"protocol"`
+			Headers  map[string]string `json:"http_headers"`
+		}
+		if err == nil {
+			err = json.Unmarshal(outb, &j)
+		}
+		if err != nil || !strings.HasPrefix(j.URL, "https://") || (j.Protocol != "" && j.Protocol != "https") {
+			why := ytdlpReason(errb.String())
+			if err == nil {
+				why = "format non lisible par la TV. Sur le PC : pip install -U yt-dlp"
+			}
+			log.Printf("Bande-annonce %s : %s", key, why)
+			http.Error(w, "Bande-annonce indisponible : "+why+".", http.StatusBadGateway)
 			return
 		}
-		c = hlsTok{u, time.Now()}
+		hdr := map[string]string{}
+		for k, v := range j.Headers {
+			if k == "User-Agent" || k == "Accept" || k == "Accept-Language" {
+				hdr[k] = v
+			}
+		}
+		c = trailerInfo{j.URL, hdr, time.Now()}
 		trailers.mu.Lock()
 		trailers.m[key] = c
 		trailers.mu.Unlock()
 	}
-	s.proxyStream(w, r, c.url, "mp4")
+	if r.URL.Query().Get("probe") == "1" { // la TV demande seulement si la vidéo est prête
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if code := s.proxyStreamH(w, r, c.url, "mp4", c.hdr); code >= 400 {
+		trailers.mu.Lock()
+		delete(trailers.m, key)
+		trailers.mu.Unlock()
+		log.Printf("Bande-annonce %s : YouTube refuse la vidéo (HTTP %d)", key, code)
+	}
 }

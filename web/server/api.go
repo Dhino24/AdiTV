@@ -396,6 +396,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	})
 	// Bande-annonce pour la TV (code TV) : vidéo YouTube relayée par le PC, lue par le lecteur de la TV.
 	mux.HandleFunc("GET /trailer/{key}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
 		ip := clientIP(r)
 		if s.auth.blocked(ip) {
 			http.Error(w, "trop d'essais", http.StatusTooManyRequests)

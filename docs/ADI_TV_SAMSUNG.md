@@ -41,6 +41,10 @@ port 26101 → activez l'interrupteur de connexion. La TV apparaît dans la list
 ADI TV apparaît dans **Accueil → Applications** de la TV. Au premier lancement : adresse du serveur, identifiant et
 mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 
+## Nouveautés 1.6.2
+
+- **Bandes-annonces plus fiables** : si une bande-annonce ne passe pas, la TV affiche la vraie raison donnée par le PC (YouTube qui bloque, yt-dlp à mettre à jour, vidéo retirée…). À utiliser avec ADI TV Web 1.3.1.
+
 ## Nouveautés 1.6 : thème « Verre »
 
 - Réglages → Thème, veille et confort → **Thème : Verre**. Les autres thèmes restent disponibles.
@@ -54,7 +58,7 @@ mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 - **4K** : les films et chaînes « 4K / UHD » sont ouverts en mode 4K du lecteur Samsung.
 - **Réserve de lecture** (Réglages → Thème, veille et confort) : « renforcée » garde plus d'avance (moins de coupures, démarrage un peu plus lent).
 - **Tuiles de la barre d'accueil Samsung** : en survolant ADI TV dans la barre du bas, « Reprendre » et « Vos chaînes » apparaissent ; OK lance directement.
-- **Bandes-annonces** : lues dans ADI TV grâce au PC. Il faut ADI TV Web lancé, Réglages → Multiplex rempli (adresse + code TV), et **yt-dlp** installé sur le PC : `winget install yt-dlp` (puis relancer ADI TV Web). Si une bande-annonce ne marche plus un jour : `yt-dlp -U` sur le PC.
+- **Bandes-annonces** : lues dans ADI TV grâce au PC. Il faut ADI TV Web lancé, Réglages → Multiplex rempli (adresse + code TV), et **yt-dlp** installé sur le PC : `winget install yt-dlp` (puis relancer ADI TV Web). Si une bande-annonce ne marche plus un jour, la TV affiche la raison donnée par le PC ; en général il suffit de mettre yt-dlp à jour (`pip install -U yt-dlp` ou `winget upgrade yt-dlp`).
 - **Classements** : la forme (5 derniers matchs) s'affiche avec des pastilles ✓ / = / ✕, le plus récent souligné.
 - Corrections : ligne sélectionnée illisible en thème OLED noir ; affiches collées au bord gauche.
 - 1.5.1 : le point gris au centre de l'image (reste du cercle de chargement) est retiré de la page au lieu d'être seulement masqué.

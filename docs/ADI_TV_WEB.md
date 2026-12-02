@@ -59,7 +59,7 @@ La TV Samsung ne sait pas lire YouTube dans une appli. ADI TV Web récupère la 
 
 1. Dans une invite de commandes : `winget install yt-dlp`
 2. Relancez ADI TV Web. Sur la TV, Réglages → Multiplex → « Enregistrer et tester » doit indiquer « Bandes-annonces : OK ».
-3. Si YouTube change et que les bandes-annonces ne passent plus : `yt-dlp -U`.
+3. Si YouTube change et que les bandes-annonces ne passent plus : mettez yt-dlp à jour (`pip install -U yt-dlp` s'il a été installé avec Python, sinon `winget upgrade yt-dlp`). Si le message parle de Deno : `winget install DenoLand.Deno`.
 
 ## Ce qu'il faut savoir
 
