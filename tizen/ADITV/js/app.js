@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.6.0';
+  var VERSION = '1.6.1';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -290,9 +290,18 @@
   // une version floutée du fond plein écran, posée en fond « fixe » des panneaux (même cadrage que le fond).
   function isGlass() { return document.documentElement.classList.contains('glass'); }
   var frostUrl = null, frostCache = {};
-  function setFrost(data) { document.documentElement.classList.remove('frost-live'); document.documentElement.style.setProperty('--frost', data ? 'url("' + data + '")' : 'none'); }
-  // Image d'un site qui refuse la lecture par l'appli : la TV floute elle-même l'image, seulement dans les panneaux.
-  function liveFrost(url) { document.documentElement.style.setProperty('--frost', 'none'); document.documentElement.style.setProperty('--frost-raw', 'url("' + url + '")'); document.documentElement.classList.add('frost-live'); }
+  // Appliqué à la seule barre du menu (changer une variable de toute la page ferait tout recalculer à chaque mouvement).
+  var frostT = null;
+  function setFrost(data) {
+    clearTimeout(frostT);
+    frostT = setTimeout(function () {
+      var nav = $('#nav'); if (!nav) return;
+      if (!data || !isGlass()) { nav.style.backgroundImage = ''; nav.style.backgroundPosition = ''; return; }
+      var r = nav.getBoundingClientRect();
+      nav.style.backgroundImage = 'linear-gradient(rgba(24,32,46,0.45), rgba(24,32,46,0.45)), url("' + data + '")';
+      nav.style.backgroundPosition = '0 0, ' + (-Math.round(r.left)) + 'px ' + (-Math.round(r.top)) + 'px';
+    }, 350);
+  }
   function makeFrost(url) {
     if (url === frostUrl) return;
     frostUrl = url;
@@ -310,9 +319,9 @@
         var d = c.toDataURL('image/jpeg', 0.7);
         var keys = Object.keys(frostCache); if (keys.length > 20) delete frostCache[keys[0]];
         frostCache[url] = d; setFrost(d);
-      } catch (e) { liveFrost(url); }
+      } catch (e) { setFrost(null); } // image sans autorisation de lecture : verre teinté simple
     };
-    im.onerror = function () { if (frostUrl === url) liveFrost(url); };
+    im.onerror = function () { if (frostUrl === url) setFrost(null); };
     im.src = url;
   }
 
@@ -1830,8 +1839,8 @@
     document.documentElement.classList.toggle('oled', oled);
     var g = m === 'glass', was = document.documentElement.classList.contains('glass');
     document.documentElement.classList.toggle('glass', g);
-    if (g && !was && bdUrl) makeFrost(bdUrl);
-    if (!g) { var top = $('#top'); if (top) top.classList.remove('away'); }
+    if (g && !was && bdUrl) { frostUrl = null; makeFrost(bdUrl); }
+    if (!g && was) { var top = $('#top'); if (top) top.classList.remove('away'); setFrost(null); }
   }
   applyTheme(); setInterval(applyTheme, 60000);
 

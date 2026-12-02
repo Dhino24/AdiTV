@@ -47,7 +47,7 @@ mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 - Photos plein cadre (voile plus léger), panneaux et menu en **verre dépoli**, boutons et filtres en **pilules** qui s'illuminent au focus, coins arrondis, halo autour de l'affiche choisie.
 - La **barre du menu** est une pilule de verre qui s'efface quand on descend dans les rangées et revient en remontant.
 - Le flou est calculé une fois par image (la TV ne sait pas flouter en direct) ; si un site d'images refuse, la TV floute elle-même, seulement dans les panneaux.
-- Si la navigation vous paraît moins fluide avec ce thème, revenez au thème Cinéma et dites-le-moi.
+- 1.6.1 : version allégée (navigation lente signalée en 1.6.0) : plus de fond « fixe » redessiné à chaque mouvement, plus de flou calculé par la TV, plus de grands halos ; le verre dépoli ne reste que sur la barre du menu, les panneaux sont en verre teinté.
 
 ## Nouveautés 1.5
 

@@ -281,56 +281,39 @@ html.playing.oled, html.playing.oled body { background: transparent !important; 
 .row { padding: 20px 30px 24px; margin: 0 -30px; }
 .cast.row, .home-rows .row, .scroll .row { padding-left: 30px; padding-right: 30px; }
 
-/* ================= Thème « Verre » : photos plein cadre, verre dépoli, pilules ================= */
-/* Verre dépoli : teinte + fond flouté calculé une fois (--frost), fixé à l'écran pour suivre le cadrage du fond. */
-html.glass #nav, html.glass .panel, html.glass .form, html.glass .foot .fp, html.glass #opts, html.glass #still .box, html.glass #toast, html.glass #banner, html.glass #zap {
-  background-color: transparent;
-  background-image: linear-gradient(rgba(24,32,46,0.5), rgba(24,32,46,0.5)), var(--frost, none);
-  background-size: auto, 1920px 1080px; background-attachment: scroll, fixed; background-position: 0 0, 0 0; background-repeat: no-repeat;
-  border: 2px solid rgba(255,255,255,0.17);
-  box-shadow: inset 0 2px 0 rgba(255,255,255,0.26), inset 0 -1px 0 rgba(255,255,255,0.05), 0 24px 60px rgba(0,0,0,0.45); }
-/* Pendant la lecture, la vidéo est derrière : verre teinté seulement (pas d'image floutée du menu). */
-html.glass.playing #opts, html.glass.playing #toast, html.glass.playing #banner, html.glass.playing #zap, html.glass.playing #still .box {
-  background-image: linear-gradient(rgba(14,20,30,0.72), rgba(14,20,30,0.72)); }
-html.glass #shell { background: #05090F; }
-/* Photo plein cadre : voile plus léger, seulement là où il y a du texte. */
+/* ================= Thème « Verre » (version légère pour la TV) =================
+   Règles de performance : pas de fond « fixed » (redessiné à chaque mouvement), pas de flou CSS,
+   pas de grands halos flous ; le verre dépoli (image floutée calculée une fois) n'est que sur la barre du menu. */
+html.glass #shell { background: radial-gradient(ellipse 1100px 700px at 85% -10%, rgba(30,110,120,0.5), rgba(5,9,15,0) 65%),
+  radial-gradient(ellipse 900px 650px at -5% 105%, rgba(90,40,90,0.45), rgba(5,9,15,0) 62%), #05090F; }
 html.glass #bdshade { background: linear-gradient(90deg, rgba(5,9,15,0.78) 0%, rgba(5,9,15,0.42) 36%, rgba(5,9,15,0.05) 66%, rgba(5,9,15,0) 100%),
   linear-gradient(0deg, rgba(5,9,15,0.92) 0%, rgba(5,9,15,0.5) 30%, rgba(5,9,15,0) 55%), linear-gradient(180deg, rgba(5,9,15,0.55) 0%, rgba(5,9,15,0) 16%); }
-/* Barre du haut : plus de bandeau, une pilule de verre qui s'efface en descendant. */
-html.glass header { background: none; transition: transform 0.3s, opacity 0.3s; }
-html.glass header.away { transform: translateY(-150px); opacity: 0; }
-html.glass #nav { border-radius: 48px; padding: 10px 16px; }
-html.glass .nv.sel { background: rgba(255,255,255,0.18); box-shadow: inset 0 1px 0 rgba(255,255,255,0.3); }
-html.glass .nv.focus { box-shadow: 0 0 34px rgba(255,255,255,0.45); }
-html.glass #avatar.focus { box-shadow: 0 0 0 4px #F4F7FA, 0 0 34px rgba(255,255,255,0.45); }
-/* Pilules */
-html.glass .btn, html.glass .chip, html.glass .cat, html.glass .facts span {
-  background: rgba(255,255,255,0.13); border: 2px solid rgba(255,255,255,0.2); box-shadow: inset 0 2px 0 rgba(255,255,255,0.22), 0 10px 26px rgba(0,0,0,0.3); border-radius: 60px; }
-html.glass .btn { padding: 16px 38px; }
-html.glass .btn.primary { background: rgba(246,248,251,0.95); border-color: #fff; color: #05090F; }
-html.glass .btn.focus, html.glass .chip.focus, html.glass .cat.focus { background: #F6F8FB; color: #05090F; border-color: #fff; box-shadow: 0 0 40px rgba(255,255,255,0.45), 0 12px 30px rgba(0,0,0,0.4); transform: scale(1.07); }
-html.glass .chip.on, html.glass .cat.on { border-color: #2BE0D0; color: #F6F8FB; background: rgba(43,224,208,0.16); }
-html.glass .cat { margin-bottom: 10px; }
-html.glass .facts span { padding: 5px 16px; font-size: 21px; }
-/* Cartes : coins plus doux, halo lumineux au focus */
-html.glass .card, html.glass .card .img { border-radius: 24px; }
-html.glass .card { background: rgba(255,255,255,0.06); }
-html.glass .card.focus, html.glass .topc.focus .card { box-shadow: 0 0 0 4px #fff, 0 0 50px rgba(255,255,255,0.35), 0 24px 50px rgba(0,0,0,0.6); }
-/* Lignes de liste en verre (chaînes, épisodes, matchs) */
-html.glass .ch, html.glass .ep, html.glass .fx { background: rgba(255,255,255,0.07); border: 2px solid rgba(255,255,255,0.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14); border-radius: 22px; margin-bottom: 10px; }
-html.glass .ch.focus, html.glass .ep.focus, html.glass .fx.focus { background: #F6F8FB; color: #05090F; border-color: #fff; box-shadow: 0 0 40px rgba(255,255,255,0.35); }
+/* Panneaux : verre teinté (translucide + bord clair), sans image. */
+html.glass .panel, html.glass .form, html.glass .foot .fp, html.glass #opts, html.glass #still .box, html.glass #toast, html.glass #banner, html.glass #zap {
+  background: rgba(24,32,46,0.62); border: 2px solid rgba(255,255,255,0.16); border-top-color: rgba(255,255,255,0.3); box-shadow: none; }
+html.glass.playing #opts, html.glass.playing #toast, html.glass.playing #banner, html.glass.playing #zap, html.glass.playing #still .box { background: rgba(14,20,30,0.8); }
 html.glass .panel, html.glass .form { border-radius: 30px; }
 html.glass #opts { border-radius: 34px 0 0 34px; }
 html.glass #toast, html.glass #banner { border-radius: 30px; }
-/* Variante : flou calculé par la TV (images sans autorisation de lecture), découpé à la forme du panneau. */
-html.glass.frost-live #nav, html.glass.frost-live .panel, html.glass.frost-live .form { position: relative; }
-html.glass.frost-live #nav, html.glass.frost-live .panel, html.glass.frost-live .form, html.glass.frost-live .foot .fp, html.glass.frost-live #still .box { isolation: isolate; }
-html.glass.frost-live #nav:before, html.glass.frost-live .panel:before, html.glass.frost-live .form:before, html.glass.frost-live .foot .fp:before, html.glass.frost-live #still .box:before {
-  content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: -1; border-radius: inherit;
-  background: var(--frost-raw) center top / cover no-repeat fixed; filter: blur(28px) saturate(150%) brightness(0.6);
-  -webkit-clip-path: inset(0 round 30px); clip-path: inset(0 round 30px); }
-html.glass.frost-live #nav:before { -webkit-clip-path: inset(0 round 48px); clip-path: inset(0 round 48px); }
-html.glass.playing.frost-live #still .box:before { display: none; }
-/* Écrans sans photo : lueurs douces en fond pour que le verre garde de la profondeur. */
-html.glass #shell { background: radial-gradient(ellipse 1100px 700px at 85% -10%, rgba(30,110,120,0.5), rgba(5,9,15,0) 65%),
-  radial-gradient(ellipse 900px 650px at -5% 105%, rgba(90,40,90,0.45), rgba(5,9,15,0) 62%), #05090F; }
+/* Barre du menu : pilule de verre dépoli (image floutée une fois, cadrée par la position de la barre). */
+html.glass header { background: none; transition: transform 0.25s; }
+html.glass header.away { transform: translateY(-150px); }
+html.glass #nav { border-radius: 48px; padding: 10px 16px; border: 2px solid rgba(255,255,255,0.18); border-top-color: rgba(255,255,255,0.32);
+  background-color: rgba(24,32,46,0.55); background-size: auto, 1920px 1080px; background-repeat: no-repeat; }
+html.glass .nv.sel { background: rgba(255,255,255,0.18); box-shadow: none; }
+/* Pilules */
+html.glass .btn, html.glass .chip, html.glass .cat, html.glass .facts span {
+  background: rgba(255,255,255,0.13); border: 2px solid rgba(255,255,255,0.18); border-top-color: rgba(255,255,255,0.3); box-shadow: none; border-radius: 60px; }
+html.glass .btn { padding: 16px 38px; }
+html.glass .btn.primary { background: rgba(246,248,251,0.95); border-color: #fff; color: #05090F; }
+html.glass .btn.focus, html.glass .chip.focus, html.glass .cat.focus { background: #F6F8FB; color: #05090F; border-color: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,0.35); transform: none; }
+html.glass .chip.on, html.glass .cat.on { border-color: #2BE0D0; color: #F6F8FB; background: rgba(43,224,208,0.16); }
+html.glass .cat { margin-bottom: 10px; }
+html.glass .facts span { padding: 5px 16px; font-size: 21px; }
+/* Cartes : coins doux, liseré lumineux net au focus (pas de grand halo flou) */
+html.glass .card, html.glass .card .img { border-radius: 24px; }
+html.glass .card { background: rgba(255,255,255,0.06); }
+html.glass .card.focus, html.glass .topc.focus .card { box-shadow: 0 0 0 4px #fff, 0 0 0 10px rgba(255,255,255,0.18); }
+/* Lignes de liste en verre teinté */
+html.glass .ch, html.glass .ep, html.glass .fx { background: rgba(255,255,255,0.07); border: 2px solid rgba(255,255,255,0.1); border-radius: 22px; margin-bottom: 10px; }
+html.glass .ch.focus, html.glass .ep.focus, html.glass .fx.focus { background: #F6F8FB; color: #05090F; border-color: #fff; box-shadow: none; }
