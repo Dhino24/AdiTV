@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.6.2';
+  var VERSION = '1.6.3';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -382,9 +382,23 @@
 
   // Bande-annonce : le PC (ADI TV Web + yt-dlp) fournit la vidéo, lue par le lecteur de la TV.
   // (L'appli YouTube s'ouvre sans la vidéo et le lecteur YouTube intégré est refusé par la TV.)
+  // Comme sur le Cube : la bande-annonce s'ouvre dans l'appli YouTube de la TV.
+  // Retour dans YouTube ramène à ADI TV. Repli : lecture via le PC (ADI TV Web + yt-dlp).
+  var YT_APP = '111299001912';
   function openTrailer(key, title) {
+    if (ON_TV && window.tizen && tizen.application) {
+      try {
+        var data = [new tizen.ApplicationControlData('PAYLOAD', [JSON.stringify({ values: 'v=' + key })])];
+        var ac = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/view', 'https://www.youtube.com/watch?v=' + key, null, null, data);
+        tizen.application.launchAppControl(ac, YT_APP, function () { saveNow(); }, function () { trailerViaPc(key, title, true); });
+        return;
+      } catch (e) { /* YouTube absent : on tente le PC */ }
+    }
+    trailerViaPc(key, title, false);
+  }
+  function trailerViaPc(key, title, ytFailed) {
     var pc = mpxPc();
-    if (!pc) { toast('Bandes-annonces : renseignez l\'adresse du PC et le code TV dans Réglages → Multiplex (ADI TV Web), puis installez yt-dlp sur le PC.', 9000); return; }
+    if (!pc) { toast(ytFailed ? 'Bande-annonce : l\'appli YouTube de la TV ne s\'ouvre pas. Installez-la depuis Apps, ou renseignez le PC dans Réglages → Multiplex.' : 'Bandes-annonces : renseignez l\'adresse du PC et le code TV dans Réglages → Multiplex (ADI TV Web), puis installez yt-dlp sur le PC.', 9000); return; }
     saveNow();
     P = { live: false, trailer: true, o: { kind: 'trailer', id: key }, key: 'trailer:' + key, title: 'Bande-annonce', sub: title || '', pos: 0, dur: 0 };
     osd(true, 4000);

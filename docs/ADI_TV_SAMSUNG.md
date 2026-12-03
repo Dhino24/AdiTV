@@ -41,6 +41,10 @@ port 26101 → activez l'interrupteur de connexion. La TV apparaît dans la list
 ADI TV apparaît dans **Accueil → Applications** de la TV. Au premier lancement : adresse du serveur, identifiant et
 mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 
+## Nouveautés 1.6.3
+
+- **Bande-annonce comme sur le Cube** : elle s'ouvre dans l'appli **YouTube** de la TV. Retour dans YouTube ramène à ADI TV. Si l'appli YouTube ne s'ouvre pas, ADI TV passe par le PC (ADI TV Web + yt-dlp) si il est réglé.
+
 ## Nouveautés 1.6.2
 
 - **Bandes-annonces plus fiables** : si une bande-annonce ne passe pas, la TV affiche la vraie raison donnée par le PC (YouTube qui bloque, yt-dlp à mettre à jour, vidéo retirée…). À utiliser avec ADI TV Web 1.3.1.
