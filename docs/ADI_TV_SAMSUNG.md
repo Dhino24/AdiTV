@@ -41,6 +41,15 @@ port 26101 → activez l'interrupteur de connexion. La TV apparaît dans la list
 ADI TV apparaît dans **Accueil → Applications** de la TV. Au premier lancement : adresse du serveur, identifiant et
 mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 
+## Nouveautés 1.7.0 : fiche film et série « cinéma »
+
+- **Fond plein écran** : l'affiche verticale disparaît quand une image de fond existe (elle reste en repli à droite s'il n'y en a pas). Titre, infos, résumé et boutons dans une colonne à gauche, sur un dégradé qui garde le texte lisible même sur une image claire.
+- **Infos plus claires** : « 2026 · Thriller, Aventure · 1 h 46 min · ★ 7,2 TMDB » sur une seule ligne. La note du fournisseur (source inconnue) n'est plus affichée.
+- **Résumé de 4 lignes au plus** : s'il est plus long, **En savoir plus** (▲ depuis Lecture) ouvre le texte complet ; ▲ ▼ pour le faire défiler, OK ou Retour pour fermer.
+- **Boutons** : Lecture (clair, toujours sélectionné en arrivant), Ma liste (devient « ✓ Dans Ma liste »), Bande-annonce. Sélection = anneau turquoise fin, sans halo.
+- **Réalisation** affichée (fournisseur, sinon TMDB) ; la ligne « Avec : » est remplacée par la **Distribution** : grands portraits ronds, nom puis rôle, silhouette neutre sans photo, portraits chargés au fur et à mesure.
+- **Retour au bon endroit** : après la lecture ou la fenêtre du résumé, la sélection revient sur le bouton ou le portrait d'où vous êtes parti.
+
 ## Nouveautés 1.6.4
 
 - **Bande-annonce lancée directement dans YouTube** : YouTube ignore la vidéo demandée à l'ouverture. Avec ADI TV Web 1.3.2 lancé sur le PC (Réglages → Multiplex rempli), le PC envoie la vidéo à l'appli YouTube de la TV, comme un téléphone qui « caste ». La TV et le PC doivent être sur le même réseau (adresse 192.168…).

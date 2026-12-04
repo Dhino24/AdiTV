@@ -83,7 +83,7 @@ var TMDB = (function () {
   }
   function details(type, id) {
     return get(type + '/' + id, { language: 'fr-FR', append_to_response: 'images,videos', include_image_language: 'fr,en,null', include_video_language: 'fr,en' }).then(function (d) {
-      return { id: d.id, type: type, title: d.title || d.name, b: d.backdrop_path, p: d.poster_path, l: pickLogo(d.images), o: (d.overview || '').slice(0, 600),
+      return { id: d.id, type: type, title: d.title || d.name, b: d.backdrop_path, p: d.poster_path, l: pickLogo(d.images), o: (d.overview || '').length > 900 ? d.overview.slice(0, 897) + '…' : (d.overview || ''),
         r: d.vote_average || 0, y: String(d.release_date || d.first_air_date || '').slice(0, 4), g: (d.genres || []).slice(0, 2).map(function (g) { return g.name; }).join(', '),
         d: d.runtime || (d.episode_run_time && d.episode_run_time[0]) || 0, tr: pickTrailer(d.videos), at: Date.now() };
     });
@@ -106,7 +106,10 @@ var TMDB = (function () {
   function cached(item) { var v = cache[item.kind + ':' + item.id]; return v || null; }
   function credits(type, id) {
     return get(type + '/' + id + (type === 'tv' ? '/aggregate_credits' : '/credits'), { language: 'fr-FR' }).then(function (c) {
-      return (c.cast || []).slice(0, 14).map(function (p) { return { name: p.name, role: p.character || (p.roles && p.roles[0] && p.roles[0].character) || '', photo: p.profile_path }; });
+      var list = (c.cast || []).slice(0, 14).map(function (p) { return { name: p.name, role: p.character || (p.roles && p.roles[0] && p.roles[0].character) || '', photo: p.profile_path }; });
+      var dir = (c.crew || []).filter(function (p) { return p.job === 'Director'; }).map(function (p) { return p.name; }).slice(0, 2).join(', ');
+      list.director = dir;
+      return list;
     });
   }
   var mem = {};

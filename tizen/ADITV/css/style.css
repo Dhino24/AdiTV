@@ -317,3 +317,59 @@ html.glass .card.focus, html.glass .topc.focus .card { box-shadow: 0 0 0 4px #ff
 /* Lignes de liste en verre teinté */
 html.glass .ch, html.glass .ep, html.glass .fx { background: rgba(255,255,255,0.07); border: 2px solid rgba(255,255,255,0.1); border-radius: 22px; margin-bottom: 10px; }
 html.glass .ch.focus, html.glass .ep.focus, html.glass .fx.focus { background: #F6F8FB; color: #05090F; border-color: #fff; box-shadow: none; }
+
+/* ================= Fiche film / série premium (1.7.0) =================
+   Fond plein écran + colonne de gauche (~46 %), marge de sécurité TV ~4 %. Animations transform seules, aucun flou. */
+:root { --fbg: #080D16; --fbg-rgb: 8,13,22; --fsurface: #131D2B; --faccent: #2DD4BF; --ftext: #F5F7FA; --ftext2: #929CAA; }
+html.oled { --fbg: #000; --fbg-rgb: 0,0,0; --fsurface: #0A0D11; }
+html.onfiche #shell { background: radial-gradient(ellipse 1200px 700px at 90% -10%, rgba(30,60,80,0.35), rgba(8,13,22,0) 62%), var(--fbg); }
+html.onfiche #bdshade {
+  background: linear-gradient(90deg, rgba(var(--fbg-rgb),0.96) 0%, rgba(var(--fbg-rgb),0.86) 30%, rgba(var(--fbg-rgb),0.62) 48%, rgba(var(--fbg-rgb),0.25) 66%, rgba(var(--fbg-rgb),0) 100%),
+              linear-gradient(0deg, rgba(var(--fbg-rgb),1) 0%, rgba(var(--fbg-rgb),0.75) 18%, rgba(var(--fbg-rgb),0) 55%),
+              linear-gradient(180deg, rgba(var(--fbg-rgb),0.6) 0%, rgba(var(--fbg-rgb),0) 18%); }
+#app .fiche { padding: 0 80px 80px; color: var(--ftext); }
+#app .fiche .ftop { position: relative; min-height: 620px; display: flex; flex-direction: column; justify-content: flex-end; padding-top: 22px; }
+#app .fiche .fcol { width: 880px; }
+#app .fiche .kicker { color: var(--faccent); font-size: 20px; letter-spacing: 4px; margin-bottom: 10px; }
+#app .fiche h1 { font-size: 76px; font-weight: 800; line-height: 1.04; letter-spacing: -1px; margin: 0 0 16px; max-height: 160px; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-shadow: 0 2px 24px rgba(0,0,0,0.35); }
+#app .fiche .dlogo { max-width: 720px; max-height: 180px; margin: 0 0 22px; }
+#app .fiche .fmeta { font-size: 25px; color: var(--ftext2); margin-bottom: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#app .fiche .fmeta span + span:before { content: "·"; margin: 0 14px; color: var(--ftext2); }
+#app .fiche .fmeta .rate { color: var(--ftext); font-weight: 600; }
+#app .fiche .fplot { font-size: 30px; line-height: 1.45; color: rgba(245,247,250,0.92); max-width: 860px; max-height: 174px; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+#app .fiche .fmore { display: inline-block; margin: 8px 0 0 -18px; padding: 8px 20px; border-radius: 30px; font-size: 22px; font-weight: 600; color: var(--ftext2); transition: transform 0.15s; }
+#app .fiche .fmore .bi { display: inline-block; width: 24px; height: 24px; vertical-align: -5px; margin-right: 10px; }
+#app .fiche .fmore.focus { color: var(--ftext); background: var(--fsurface); box-shadow: 0 0 0 3px var(--fbg), 0 0 0 6px var(--faccent); transform: scale(1.04); }
+#app .fiche .actions { margin-top: 26px; white-space: nowrap; }
+#app .fiche .btn { padding: 18px 38px 18px 32px; margin-right: 20px; border: 0; border-radius: 50px; font-size: 26px; font-weight: 700;
+  background: rgba(19,29,43,0.85); color: var(--ftext); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.08); transform: none; transition: transform 0.15s; }
+#app .fiche .btn .bi { display: inline-block; width: 28px; height: 28px; vertical-align: -6px; margin-right: 14px; }
+#app .fiche .btn.primary { background: var(--ftext); color: #080D16; box-shadow: none; }
+#app .fiche .btn.inlist .bi { color: var(--faccent); }
+#app .fiche .btn.focus { transform: scale(1.04); box-shadow: 0 0 0 3px var(--fbg), 0 0 0 6px var(--faccent); }
+#app .fiche .btn.focus:not(.primary) { background: #1C2939; }
+#app .fiche .fcrew { margin-top: 22px; font-size: 23px; color: var(--ftext); }
+#app .fiche .fcrew .fl { color: var(--ftext2); }
+#app .fiche .fposter { position: absolute; right: 30px; top: 30px; width: 400px; height: 600px; border-radius: 18px; background: var(--fsurface) center / cover no-repeat;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.5); }
+#app .fiche .fsec { font-size: 34px; font-weight: 700; margin: 34px 0 0; color: var(--ftext); }
+#app .fiche .chip.on { border-color: var(--faccent); }
+/* Distribution : ~8 portraits visibles, nom puis rôle, coupe propre. */
+#app .fiche .cast .pc { width: 190px; margin-right: 22px; transition: transform 0.15s; }
+#app .fiche .cast .ph { width: 160px; height: 160px; margin: 0 auto 14px; border-radius: 50%; line-height: normal; background: var(--fsurface) center / cover no-repeat; color: #3F4D60; }
+#app .fiche .cast .ph.none { display: flex; align-items: center; justify-content: center; }
+#app .fiche .cast .ph.none svg { display: block; }
+#app .fiche .cast .pn, #app .fiche .cast .pr { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: none; }
+#app .fiche .cast .pn { font-size: 23px; font-weight: 600; color: var(--ftext); }
+#app .fiche .cast .pr { font-size: 20px; color: var(--ftext2); margin-top: 4px; }
+#app .fiche .cast .pc.focus { transform: scale(1.04); }
+#app .fiche .cast .pc.focus .ph { box-shadow: 0 0 0 3px var(--fbg), 0 0 0 6px var(--faccent); }
+/* Synopsis complet */
+.more-ov { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 40; background: rgba(var(--fbg-rgb),0.9); }
+.more-box { position: absolute; left: 50%; top: 150px; width: 1120px; margin-left: -560px; padding: 54px 64px 46px; border-radius: 28px; background: var(--fsurface); color: var(--ftext); }
+.more-box .kicker { color: var(--faccent); }
+.more-box h2 { font-size: 44px; margin: 10px 0 26px; }
+.more-txt { font-size: 30px; line-height: 1.5; color: rgba(245,247,250,0.92); max-height: 495px; overflow: hidden; }
+.more-hint { margin-top: 30px; font-size: 21px; color: var(--ftext2); }

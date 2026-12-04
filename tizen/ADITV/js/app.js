@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.6.4';
+  var VERSION = '1.7.0';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -172,6 +172,7 @@
       else if (r + 60 > row.scrollLeft + row.clientWidth) row.scrollLeft = r + 60 - row.clientWidth;
     }
     var v = e.closest('.vs');
+    if (v && e.closest('.ftop')) { v.scrollTop = 0; v = null; }
     if (v) {
       var top = 0, n = e;
       while (n && n !== v) { top += n.offsetTop; n = n.offsetParent; if (n && !v.contains(n)) break; }
@@ -228,6 +229,12 @@
     exitAt = Date.now(); toast('Appuyez encore sur Retour pour quitter ADI TV', 2500);
   }
   var renderId = 0;
+  var lateWant = null;
+  function lateFocus() {
+    if (!lateWant || lateWant.id !== renderId || cur !== lateWant.from) return;
+    var e = app.querySelector('[data-k="' + lateWant.path + '"]');
+    if (e) { lateWant = null; setFocus(e); }
+  }
   function render(restoring) {
     var s = stack[stack.length - 1], my = ++renderId;
     var topNav = { home: 1, movies: 1, series: 1, live: 1, search: 1, list: 1, settings: 1 };
@@ -236,6 +243,8 @@
     // Aucune sélection fantôme : le menu du haut reste à l'écran d'un écran à l'autre.
     Array.prototype.forEach.call(document.querySelectorAll('.focus'), function (e) { e.classList.remove('focus'); });
     cur = null;
+    if (modal) modal.close(false);
+    document.documentElement.classList.toggle('onfiche', s.name === 'movie' || s.name === 'serie');
     setBackdrop(null);
     show(el('div', { cls: 'loading', text: 'Chargement…' }));
     var fn = SCREENS[s.name];
@@ -244,6 +253,8 @@
       show(nodes);
       var want = restoring && s.focusPath ? app.querySelector('[data-k="' + s.focusPath + '"]') : null;
       setFocus(want || app.querySelector('.f.first') || (topNav[s.name] ? app.querySelector('.f') : null) || focusables()[0]);
+      // Élément ajouté plus tard (bande-annonce, distribution TMDB) : le focus y revient s'il n'a pas bougé entre-temps.
+      lateWant = restoring && s.focusPath && !want ? { path: s.focusPath, id: my, from: cur } : null;
     }).catch(function (e) {
       if (my !== renderId) return;
       show(el('div', { cls: 'scroll' }, el('h1', { text: 'Oups' }), el('p', { cls: 'err', text: e.message || String(e) }),
@@ -653,27 +664,159 @@
     });
   }
 
-  // Fiche : fond, logo-titre, résumé et note TMDB, bande-annonce, distribution avec photos.
-  function enrichDetail(it, parts) {
-    if (!TMDB.hasKey()) return;
+  // ---------- Fiche film / série : composition cinéma ----------
+  // Fond plein écran + colonne à gauche (titre, infos, résumé, actions). L'affiche ne sert qu'en repli, sans fond.
+  // Rien n'attend TMDB : Lecture est utilisable tout de suite, TMDB habille la fiche quand il répond.
+  function durFr(min) {
+    min = Math.round(min);
+    if (!(min > 0)) return '';
+    var h = Math.floor(min / 60), m = min % 60;
+    return h ? h + ' h' + (m ? ' ' + m + ' min' : '') : m + ' min';
+  }
+  // Durée annoncée par le fournisseur (« 01:46:00 », secondes ou minutes) → minutes.
+  function provMin(i) {
+    var s = num(i.duration_secs);
+    if (s > 0) return s / 60;
+    var d = str(i.duration).trim(), m = d.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);
+    if (m) return m[3] != null ? +m[1] * 60 + +m[2] + +m[3] / 60 : +m[1] + +m[2] / 60;
+    var n = parseInt(d, 10);
+    return n > 0 ? n : 0;
+  }
+  function genres2(g) { return str(g).split(/\s*[,/|]\s*/).filter(Boolean).slice(0, 2).join(', '); }
+  function ico(name) { var s = el('span', { cls: 'bi' }); s.innerHTML = FICONS[name] || ''; return s; }
+  function fbtn(label, icon, k, ok, primary) {
+    return el('div', { cls: 'btn f' + (primary ? ' primary first' : ''), 'data-k': k, ok: ok }, ico(icon), el('span', { cls: 'bl', text: label }));
+  }
+  function listBtn(key, val) {
+    var b = fbtn('', 'plus', 'mylist', null);
+    function paint(on) { b.classList.toggle('inlist', on); b.firstChild.innerHTML = FICONS[on ? 'check' : 'plus']; b.lastChild.textContent = on ? 'Dans Ma liste' : 'Ma liste'; }
+    paint(!!wlist[key]);
+    b._ok = function () { paint(toggle(wlist, 'watchlist', key, val)); };
+    return b;
+  }
+  function svg(d, fill) { return '<svg viewBox="0 0 24 24" width="100%" height="100%" ' + (fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"') + '>' + d + '</svg>'; }
+  var FICONS = {
+    play: svg('<path d="M7 4.6v14.8l12.2-7.4z"/>', true),
+    restart: svg('<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.6h4.6"/>'),
+    plus: svg('<path d="M12 5v14M5 12h14"/>'),
+    check: svg('<path d="M5 12.5l4.6 4.5L19 7.5"/>'),
+    trailer: svg('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/>'),
+    info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/>')
+  };
+  var PERSON = '<svg viewBox="0 0 24 24" width="54%" height="54%"><circle cx="12" cy="8.3" r="4.2" fill="currentColor"/><path d="M3.8,21 C4.6,16.4 8,14 12,14 C16,14 19.4,16.4 20.2,21 Z" fill="currentColor"/></svg>';
+  function ficheParts(kind, name, plot) {
+    var h = el('h1', { text: name });
+    var parts = { kind: kind, name: name, poster: el('div', { cls: 'fposter hidden' }), tbox: el('div', { cls: 'ftitle' }, h), h1: h,
+      facts: el('div', { cls: 'fmeta' }), plot: el('div', { cls: 'fplot', text: plot }), crew: el('div', { cls: 'fcrew hidden' }),
+      actions: el('div', { cls: 'actions' }), after: el('div') };
+    parts.more = el('div', { cls: 'fmore f hidden', 'data-k': 'more', ok: function () { openMore(parts.name, parts.plot.textContent); } }, ico('info'), el('span', { text: 'En savoir plus' }));
+    if (!plot) parts.plot.classList.add('hidden');
+    return parts;
+  }
+  function setMeta(parts, v) {
+    parts.facts.innerHTML = '';
+    [v.year, v.genre, v.dur, v.seasons].filter(Boolean).forEach(function (t) { add(parts.facts, el('span', { text: t })); });
+    // Seule note affichée : TMDB (source connue). La note du fournisseur, de source inconnue, est masquée.
+    if (v.rate > 0) add(parts.facts, el('span', { cls: 'rate', text: '★ ' + v.rate.toFixed(1).replace('.', ',') + ' TMDB' }));
+    parts.facts.classList.toggle('hidden', !parts.facts.firstChild);
+  }
+  function setCrew(parts, who) {
+    if (!who || parts.crewSet) return;
+    parts.crewSet = true;
+    parts.crew.innerHTML = '';
+    add(parts.crew, [el('span', { cls: 'fl', text: (parts.kind === 'series' ? 'Création' : 'Réalisation') + ' : ' }), el('span', { text: who })]);
+    parts.crew.classList.remove('hidden');
+  }
+  function checkMore(parts) {
+    var p = parts.plot;
+    if (!p.isConnected) return;
+    parts.more.classList.toggle('hidden', p.classList.contains('hidden') || p.scrollHeight <= p.clientHeight + 4);
+  }
+  function showPoster(parts, url) {
+    url = safeUrl(url);
+    if (!url) return;
+    parts.poster.style.backgroundImage = 'url("' + url + '")';
+    parts.poster.classList.remove('hidden');
+  }
+  function ficheNode(parts, kicker, middle) {
+    return el('div', { cls: 'scroll vs fiche' },
+      el('div', { cls: 'ftop' }, parts.poster,
+        el('div', { cls: 'fcol' }, el('div', { cls: 'kicker', text: kicker }), parts.tbox, parts.facts, parts.plot, parts.more, parts.actions, parts.crew)),
+      middle, parts.after);
+  }
+  // Distribution : portraits chargés au fur et à mesure (8 d'avance), silhouette neutre sans photo.
+  function castRow(cast) {
+    var row = el('div', { cls: 'row cast' });
+    function near(i) {
+      for (var j = i; j < i + 9 && j < row.children.length; j++) {
+        var ph = row.children[j].firstChild, u = ph.getAttribute('data-bg');
+        if (u) { ph.style.backgroundImage = 'url("' + u + '")'; ph.removeAttribute('data-bg'); }
+      }
+    }
+    cast.forEach(function (c, i) {
+      var u = c.photo ? safeUrl(TMDB.img(c.photo, 'w185')) : '';
+      var ph = el('div', { cls: 'ph' + (u ? '' : ' none') });
+      if (!u) ph.innerHTML = PERSON;
+      else if (i < 9) ph.style.backgroundImage = 'url("' + u + '")';
+      else ph.setAttribute('data-bg', u);
+      add(row, el('div', { cls: 'pc f', 'data-k': 'cast' + i, onfocus: function () { near(i); } }, ph,
+        el('div', { cls: 'pn', text: c.name }), c.role ? el('div', { cls: 'pr', text: c.role }) : null));
+    });
+    return row;
+  }
+  // Synopsis complet : fenêtre au-dessus de la fiche, ▲ ▼ pour défiler, OK ou Retour pour fermer.
+  var modal = null;
+  function openMore(title, text) {
+    var prev = cur;
+    var txt = el('div', { cls: 'more-txt', text: text });
+    var ov = el('div', { cls: 'more-ov' }, el('div', { cls: 'more-box' }, el('div', { cls: 'kicker', text: 'Synopsis' }), el('h2', { text: title }), txt,
+      el('div', { cls: 'more-hint', text: 'OK ou Retour pour fermer' })));
+    if (cur) cur.classList.remove('focus');
+    $('#shell').appendChild(ov);
+    modal = { box: txt, close: function (restore) {
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      modal = null;
+      if (restore) setFocus(prev && prev.isConnected ? prev : focusables()[0]);
+    } };
+  }
+  function modalKey(k) {
+    if (k === K.UP) modal.box.scrollTop -= 130;
+    else if (k === K.DOWN) modal.box.scrollTop += 130;
+    else if (k === K.ENTER || k === K.BACK || k === K.ESC || k === K.BKSP) modal.close(true);
+  }
+
+  // Habillage TMDB : fond, logo-titre, résumé, infos, bande-annonce, réalisation, distribution. fb = repli fournisseur.
+  function enrichDetail(it, parts, fb) {
     var tries = 0;
-    function whenShown(fn) { if (parts.title.isConnected) fn(); else if (tries++ < 60) setTimeout(function () { whenShown(fn); }, 50); }
+    function whenShown(fn) { if (parts.tbox.isConnected) fn(); else if (tries++ < 60) setTimeout(function () { whenShown(fn); }, 50); }
+    function fallback() { if (fb.bd) setBackdrop(fb.bd); else showPoster(parts, fb.poster); }
+    setMeta(parts, fb.meta);
+    setCrew(parts, fb.director);
+    if (!TMDB.hasKey()) { whenShown(function () { fallback(); checkMore(parts); }); return; }
     TMDB.match(it).then(function (d) { whenShown(function () { apply(d); }); });
     function apply(d) {
-      if (!d || !parts.title.isConnected) return;
-      setBackdrop(d.b ? TMDB.img(d.b, 'w1280') : null);
-      if (d.p) parts.poster.style.backgroundImage = 'url("' + TMDB.img(d.p, 'w500') + '")';
-      if (d.l) { var lg = el('img', { cls: 'dlogo', src: TMDB.img(d.l, 'w500') }); parts.title.parentNode.replaceChild(lg, parts.title); parts.title = lg; }
-      if (d.o && (!parts.plot.textContent || parts.plot.textContent.length < 40)) parts.plot.textContent = d.o;
-      if (d.r) add(parts.facts, el('span', { text: '★ ' + d.r.toFixed(1) + ' TMDB' }));
-      if (d.tr) add(parts.actions, el('div', { cls: 'btn f', text: '🎞  Bande-annonce', ok: function () { openTrailer(d.tr, d.title || d.name || ''); } }));
+      if (!parts.tbox.isConnected) return;
+      if (!d) { fallback(); checkMore(parts); return; }
+      if (d.b) setBackdrop(TMDB.img(d.b, 'w1280'));
+      else if (fb.bd) setBackdrop(fb.bd);
+      else showPoster(parts, d.p ? TMDB.img(d.p, 'w500') : fb.poster);
+      if (d.l) {
+        var lg = el('img', { cls: 'dlogo', src: TMDB.img(d.l, 'w500'), alt: d.title || parts.name });
+        lg.onerror = function () { if (lg.parentNode) lg.parentNode.replaceChild(parts.h1, lg); };
+        parts.tbox.replaceChild(lg, parts.h1);
+      } else if (d.title && !parts.h1.textContent) parts.h1.textContent = d.title;
+      if (d.title) parts.name = d.title;
+      if (d.o && (!parts.plot.textContent || parts.plot.textContent.length < 40)) { parts.plot.textContent = d.o; parts.plot.classList.remove('hidden'); }
+      var m = fb.meta;
+      setMeta(parts, { year: d.y || m.year, genre: d.g || m.genre, dur: it.kind === 'movie' ? (durFr(d.d) || m.dur) : '', seasons: m.seasons, rate: d.r });
+      if (d.tr) add(parts.actions, fbtn('Bande-annonce', 'trailer', 'trailer', function () { openTrailer(d.tr, d.title || parts.name); }));
+      lateFocus();
+      setTimeout(function () { checkMore(parts); }, 60);
       TMDB.credits(d.type, d.id).then(function (cast) {
-        if (!cast.length || !parts.title.isConnected) return;
-        add(parts.after, [el('h2', { text: 'Distribution' }), el('div', { cls: 'row cast' }, cast.map(function (c, i) {
-          var ini = c.name.split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase();
-          return el('div', { cls: 'pc f', 'data-k': 'cast' + i }, el('div', { cls: 'ph', bg: c.photo ? TMDB.img(c.photo, 'w185') : '' }, c.photo ? '' : ini),
-            el('div', { cls: 'pn', text: c.name }), el('div', { cls: 'pr', text: c.role }));
-        }))]);
+        if (!parts.tbox.isConnected) return;
+        setCrew(parts, cast.director);
+        if (cast.length) add(parts.after, [el('h2', { cls: 'fsec', text: 'Distribution' }), castRow(cast)]);
+        lateFocus();
       }).catch(function () { });
     }
   }
@@ -681,41 +824,31 @@
   SCREENS.movie = function (id) {
     return api({ action: 'get_vod_info', vod_id: id }, 1440).then(function (r) {
       var i = r.info || {}, md = r.movie_data || {};
-      var name = str(i.name || md.name), ext = str(md.container_extension) || 'mp4', image = str(i.movie_image || i.cover_big);
+      var name = TMDB.clean(str(i.name || md.name)).title || str(i.name || md.name), ext = str(md.container_extension) || 'mp4', image = str(i.movie_image || i.cover_big);
       var bd = Array.isArray(i.backdrop_path) ? str(i.backdrop_path[0]) : str(i.backdrop_path);
       var key = 'movie:' + id, p = progress[key];
       var base = { key: key, kind: 'movie', id: id, ext: ext, title: name, image: image };
-      var inL = !!wlist['movie' + id];
-      var lb = el('div', { cls: 'btn f', text: inL ? '✓ Dans Ma liste' : '+ Ma liste' });
-      lb._ok = function () { var on = toggle(wlist, 'watchlist', 'movie' + id, { kind: 'movie', id: id, name: name, image: image }); lb.textContent = on ? '✓ Dans Ma liste' : '+ Ma liste'; };
-      var parts = { poster: el('div', { cls: 'poster', bg: image }), title: el('h1', { text: name }), plot: el('div', { cls: 'plot', text: str(i.plot || i.description) }),
-        facts: el('div', { cls: 'facts' }, [str(i.releasedate || i.release_date).slice(0, 4), str(i.genre), str(i.duration), i.rating ? '★ ' + num(i.rating).toFixed(1) : '']
-          .filter(Boolean).map(function (t) { return el('span', { text: t }); })),
-        actions: el('div', { cls: 'actions' },
-          p ? el('div', { cls: 'btn primary f first', text: '▶  Reprendre à ' + fmt(p.pos), ok: function () { playVod(base, p.pos); } })
-            : el('div', { cls: 'btn primary f first', text: '▶  Lecture', ok: function () { playVod(base, 0); } }),
-          p ? el('div', { cls: 'btn f', text: '↺  Depuis le début', ok: function () { playVod(base, 0); } }) : null, lb),
-        after: el('div') };
-      if (bd && !TMDB.hasKey()) setBackdrop(bd);
-      enrichDetail({ kind: 'movie', id: id, name: name }, parts);
-      return el('div', { cls: 'scroll vs' },
-        el('div', { cls: 'detail', style: 'margin-top:30px' }, parts.poster,
-          el('div', {}, el('div', { cls: 'kicker', text: 'Film' }), parts.title, parts.facts, parts.plot, parts.actions,
-            i.cast ? el('p', { cls: 'muted', text: 'Avec : ' + str(i.cast) }) : null,
-            i.director ? el('p', { cls: 'muted', text: 'Réalisation : ' + str(i.director) }) : null)),
-        parts.after);
+      var parts = ficheParts('movie', name, str(i.plot || i.description));
+      add(parts.actions, [
+        fbtn(p ? 'Reprendre à ' + fmt(p.pos) : 'Lecture', 'play', 'play', function () { playVod(base, p ? p.pos : 0); }, true),
+        p ? fbtn('Depuis le début', 'restart', 'restart', function () { playVod(base, 0); }) : null,
+        listBtn('movie' + id, { kind: 'movie', id: id, name: name, image: image })]);
+      enrichDetail({ kind: 'movie', id: id, name: str(i.name || md.name) }, parts, { bd: bd, poster: image, director: str(i.director),
+        meta: { year: str(i.releasedate || i.release_date).slice(0, 4), genre: genres2(i.genre), dur: durFr(provMin(i)) } });
+      return ficheNode(parts, 'Film', null);
     });
   };
 
   SCREENS.serie = function (id) {
     return api({ action: 'get_series_info', series_id: id }, 60).then(function (r) {
-      var i = r.info || {}, name = str(i.name), image = str(i.cover);
+      var i = r.info || {}, name = TMDB.clean(str(i.name)).title || str(i.name), image = str(i.cover);
+      var bd = Array.isArray(i.backdrop_path) ? str(i.backdrop_path[0]) : str(i.backdrop_path);
       var eps = [];
       Object.keys(r.episodes || {}).forEach(function (s) {
         (r.episodes[s] || []).forEach(function (e) {
           var inf = e.info || {};
           eps.push({ key: 'episode:' + str(e.id), kind: 'series', id: str(e.id), ext: str(e.container_extension) || 'mp4', season: parseInt(s, 10) || 0, num: num(e.episode_num),
-            ep: str(e.title), image: str(inf.movie_image) || image, plot: str(inf.plot), duration: str(inf.duration), seriesId: id, title: name });
+            ep: str(e.title), image: str(inf.movie_image) || image, plot: str(inf.plot), duration: durFr(provMin(inf)), seriesId: id, title: name });
         });
       });
       eps.sort(function (a, b) { return a.season - b.season || a.num - b.num; });
@@ -737,22 +870,16 @@
       seasons.forEach(function (n, k) { var c = el('div', { cls: 'chip f' + (k ? '' : ' on'), text: 'Saison ' + n, 'data-k': 's' + n }); c._ok = function () { showSeason(n, c); }; add(tabs, c); });
       if (seasons.length) showSeason(seasons[0], tabs.firstChild);
       var resume = eps.filter(function (e) { return progress[e.key]; })[0] || eps[0];
-      var inL = !!wlist['series' + id];
-      var lb = el('div', { cls: 'btn f', text: inL ? '✓ Dans Ma liste' : '+ Ma liste' });
-      lb._ok = function () { var on = toggle(wlist, 'watchlist', 'series' + id, { kind: 'series', id: id, name: name, image: image }); lb.textContent = on ? '✓ Dans Ma liste' : '+ Ma liste'; };
-      var parts = { poster: el('div', { cls: 'poster', bg: image }), title: el('h1', { text: name }), plot: el('div', { cls: 'plot', text: str(i.plot) }),
-        facts: el('div', { cls: 'facts' }, [str(i.releaseDate).slice(0, 4), str(i.genre), seasons.length + ' saison' + (seasons.length > 1 ? 's' : '')].filter(Boolean).map(function (t) { return el('span', { text: t }); })),
-        actions: el('div', { cls: 'actions' }, resume ? el('div', { cls: 'btn primary f first', text: (progress[resume.key] ? '▶  Reprendre ' : '▶  Lecture ') + 'S' + resume.season + ' É' + resume.num,
-          ok: function () { var p = progress[resume.key]; playVod(Object.assign({ queue: eps }, resume), p ? p.pos : 0); } }) : null, lb),
-        after: el('div') };
-      enrichDetail({ kind: 'series', id: id, name: name }, parts);
-      return el('div', { cls: 'scroll vs' },
-        el('div', { cls: 'detail', style: 'margin-top:30px' }, parts.poster,
-          el('div', {}, el('div', { cls: 'kicker', text: 'Série' }), parts.title, parts.facts, parts.plot, parts.actions)),
-        tabs, list, parts.after);
+      var parts = ficheParts('series', name, str(i.plot));
+      add(parts.actions, [
+        resume ? fbtn((progress[resume.key] ? 'Reprendre ' : 'Lecture ') + 'S' + resume.season + ' É' + resume.num, 'play', 'play',
+          function () { var p = progress[resume.key]; playVod(Object.assign({ queue: eps }, resume), p ? p.pos : 0); }, true) : null,
+        listBtn('series' + id, { kind: 'series', id: id, name: name, image: image })]);
+      enrichDetail({ kind: 'series', id: id, name: str(i.name) }, parts, { bd: bd, poster: image, director: str(i.director),
+        meta: { year: str(i.releaseDate).slice(0, 4), genre: genres2(i.genre), seasons: seasons.length ? seasons.length + ' saison' + (seasons.length > 1 ? 's' : '') : '' } });
+      return ficheNode(parts, 'Série', [seasons.length ? el('h2', { cls: 'fsec', text: 'Épisodes' }) : null, tabs, list]);
     });
   };
-
 
   // ---------- familles de chaînes (mêmes règles que Fire TV) ----------
   var FAMS = [['SPORT_FR', 'Sport France'], ['CINEMA_FR', 'Cinéma France'], ['DIVERTISSEMENT_FR', 'Divertissement France'], ['INFO_FR', 'Info France'],
@@ -1620,6 +1747,7 @@
     playLive(P.list[i], P.list, P.fam);
   }
   function playVod(o, startMs) {
+    if (stack.length && cur && cur.isConnected && !cur.closest('header')) stack[stack.length - 1].focusPath = pathOf(cur);
     saveNow();
     P = { live: false, o: o, key: o.key || ((o.kind === 'movie' ? 'movie:' : 'episode:') + o.id), title: o.title, sub: o.subtitle || '', pos: startMs || 0, dur: 0 };
     retryN = 0;
@@ -2024,6 +2152,7 @@
     if (introOn) { ev.preventDefault(); endIntro(); return; }
     if (bannerOk && k === K.ENTER && !$('#banner').classList.contains('hidden')) { ev.preventDefault(); var fn = bannerOk; bannerOk = null; $('#banner').classList.add('hidden'); if (P) closePlayerQuiet(); fn(); return; }
     if (!$('#yt').classList.contains('hidden')) { if (k === K.BACK || k === K.ESC || k === K.BKSP) { ev.preventDefault(); closeTrailer(); } return; }
+    if (modal) { ev.preventDefault(); modalKey(k); return; }
     if (M) { ev.preventDefault(); if (!$('#opts').classList.contains('hidden')) optsKey(k); else mpxKey(k); return; }
     if (P) { ev.preventDefault(); playerKey(k); return; }
     var ae = document.activeElement;
