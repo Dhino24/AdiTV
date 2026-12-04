@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.7.0';
+  var VERSION = '1.8.0';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -159,32 +159,89 @@
     if (isGlass()) {
       // Barre du haut : s'efface quand on descend dans le contenu, revient en remontant.
       var vs = e.closest('.vs'), top = $('#top');
-      if (top) top.classList.toggle('away', !e.closest('header') && !!vs && vs.scrollTop > 60);
+      if (top) top.classList.toggle('away', !e.closest('header') && !!vs && (vs._y || 0) > 60);
     }
     if (e._focus) e._focus(e);
   }
-  // Fait défiler les rangées (horizontal) et l'écran ou la liste (vertical) pour montrer l'élément.
+  // ---------- Défilement fluide, façon Apple TV ----------
+  // Rien ne « saute » : rangées et listes glissent par transform (animé par la carte graphique, sans redessiner la page).
+  // Rangée d'affiches : la sélection reste en 2e position, la rangée glisse dessous (la carte précédente reste visible).
+  // Page ou liste verticale : son contenu est placé dans une piste (.vtrk) qui glisse ; l'accueil et Films/Séries
+  // calent la rangée sélectionnée en haut de la zone des rangées.
+  function absTop(x) { var y = 0; while (x) { y += x.offsetTop; x = x.offsetParent; } return y; }
+  function absLeft(x) { var v = 0; while (x) { v += x.offsetLeft; x = x.offsetParent; } return v; }
+  function vtrack(v) {
+    var t = v._trk;
+    if (!t || t.parentNode !== v) {
+      t = document.createElement('div'); t.className = 'vtrk'; v._trk = t; v._y = 0;
+      var cs = getComputedStyle(v); v._pt = parseFloat(cs.paddingTop) || 0; v._pb = parseFloat(cs.paddingBottom) || 0;
+      // Contenu remplacé ou ajouté plus tard par l'écran : remis dans la piste avant l'affichage.
+      if (!v._mo && window.MutationObserver) { v._mo = new MutationObserver(function () { vtrack(v); }); v._mo.observe(v, { childList: true }); }
+    }
+    if (v.firstChild !== t || v.lastChild !== t) {
+      var nodes = Array.prototype.slice.call(v.childNodes), at = nodes.indexOf(t), i;
+      if (at < 0) { for (i = 0; i < nodes.length; i++) t.appendChild(nodes[i]); v.appendChild(t); }
+      else {
+        for (i = at - 1; i >= 0; i--) t.insertBefore(nodes[i], t.firstChild);
+        for (i = at + 1; i < nodes.length; i++) t.appendChild(nodes[i]);
+      }
+    }
+    return t;
+  }
+  function setY(v, y) {
+    var t = vtrack(v), max = Math.max(0, v._pt + t.offsetHeight + v._pb - v.clientHeight);
+    y = Math.max(0, Math.min(Math.round(y), max));
+    if (v.scrollTop) v.scrollTop = 0; // le navigateur peut faire défiler seul (champ de saisie) : on reste sur la piste
+    if (y === v._y) return;
+    v._y = y;
+    t.style.transform = 'translate3d(0,' + (-y) + 'px,0)';
+  }
+  function glideX(row, x) {
+    x = Math.max(0, Math.round(x));
+    if (x === (row._x || 0)) return;
+    row._x = x;
+    row.style.transform = x ? 'translate3d(' + (-x) + 'px,0,0)' : '';
+  }
+  // Fait glisser les rangées (horizontal) et l'écran ou la liste (vertical) pour montrer l'élément.
   function reveal(e) {
     var row = e.closest('.row');
     if (row) {
-      var l = e.offsetLeft - row.offsetLeft, r = l + e.offsetWidth;
-      if (l - 40 < row.scrollLeft) row.scrollLeft = Math.max(0, l - 40);
-      else if (r + 60 > row.scrollLeft + row.clientWidth) row.scrollLeft = r + 60 - row.clientWidth;
+      var x0 = absLeft(row), l = absLeft(e) - x0, r = l + e.offsetWidth, cw = row.clientWidth, x = row._x || 0;
+      if (row._pl == null) row._pl = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+      var last = row.lastElementChild, max = Math.max(0, absLeft(last) - x0 + last.offsetWidth + row._pl - cw);
+      if (e.classList.contains('card') || e.classList.contains('topc') || e.classList.contains('pc')) {
+        var prev = e.previousElementSibling;
+        x = l - row._pl - (prev ? l - (absLeft(prev) - x0) : 0);
+      } else if (l - 40 < x) x = l - 40;
+      else if (r + 60 > x + cw) x = r + 60 - cw;
+      glideX(row, Math.min(x, max));
     }
     var v = e.closest('.vs');
-    if (v && e.closest('.ftop')) { v.scrollTop = 0; v = null; }
-    if (v) {
-      var top = 0, n = e;
-      while (n && n !== v) { top += n.offsetTop; n = n.offsetParent; if (n && !v.contains(n)) break; }
-      var rect = e.getBoundingClientRect(), vr = v.getBoundingClientRect();
-      var rel = rect.top - vr.top + v.scrollTop;
-      var margin = v.classList.contains('scroll') ? 150 : 60;
-      if (rel - margin < v.scrollTop) v.scrollTop = Math.max(0, rel - margin);
-      else if (rel + rect.height + margin > v.scrollTop + v.clientHeight) v.scrollTop = rel + rect.height + margin - v.clientHeight;
+    if (!v) return;
+    if (e.closest('.ftop')) { setY(v, 0); return; }
+    var t = vtrack(v), base = absTop(t), top = absTop(e) - base, bot = top + e.offsetHeight, y = v._y || 0, view = v.clientHeight;
+    if (row && v.contains(row)) {
+      var h = row.previousElementSibling;
+      top = Math.min(top, (h && h.tagName === 'H2' ? absTop(h) - (v.classList.contains('home-rows') ? 0 : 14) : absTop(row)) - base);
+      bot = Math.max(bot, absTop(row) - base + row.offsetHeight);
     }
+    if (v.classList.contains('home-rows')) y = v._pt + top;
+    else {
+      var m = v.classList.contains('scroll') ? 150 : Math.min(160, view / 4);
+      if (v._pt + top - y < m) y = v._pt + top - m;
+      else if (v._pt + bot - y > view - m) y = v._pt + bot - (view - m);
+    }
+    setY(v, y);
   }
   function move(dir) {
     if (!cur || !visible(cur)) { var f = focusables(); setFocus(f[0]); return; }
+    if ((dir === 'left' || dir === 'right') && cur.parentNode && cur.parentNode.classList.contains('row') &&
+      (cur.classList.contains('card') || cur.classList.contains('topc') || cur.classList.contains('pc'))) {
+      var sib = cur;
+      do { sib = dir === 'right' ? sib.nextElementSibling : sib.previousElementSibling; } while (sib && !(sib.classList.contains('f') && visible(sib)));
+      if (sib) setFocus(sib);
+      return;
+    }
     var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
     var best = null, bestScore = 1e9, inHeader = !!cur.closest('header');
     focusables().forEach(function (c) {
@@ -204,6 +261,8 @@
       var row = best.closest('.row');
       if (row && row._last && visible(row._last) && !row.contains(cur)) best = row._last;
     }
+    // En remontant vers le menu du haut : on arrive sur l'onglet de l'écran affiché (comme sur Apple TV).
+    if (best && dir === 'up' && !inHeader && best.classList.contains('nv')) { var sel = document.querySelector('.nv.sel'); if (sel && visible(sel)) best = sel; }
     if (best) setFocus(best);
   }
 
@@ -229,7 +288,27 @@
     exitAt = Date.now(); toast('Appuyez encore sur Retour pour quitter ADI TV', 2500);
   }
   var renderId = 0;
-  var lateWant = null;
+  var lateWant = null, enterT = null;
+  // Arrivée d'un écran : fondu court et léger glissement vers le haut (opacité + transform seulement).
+  function enterAnim() {
+    if (document.documentElement.classList.contains('noanim')) return;
+    clearTimeout(enterT);
+    app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter');
+    enterT = setTimeout(function () { app.classList.remove('enter'); }, 420);
+  }
+  // Rangée ajoutée après coup (Sport en direct, Nouveautés, Top 10…) : rien ne saute.
+  // Arrivée sur l'écran sans avoir bougé : la sélection va à la première rangée ; sinon la rangée sélectionnée reste en place.
+  var autoF = null, navMoves = 0;
+  function settle(v) {
+    if (!v.isConnected) return;
+    lateFocus();
+    if (!cur || !v.contains(cur)) return;
+    var first = autoF && autoF.id === renderId && autoF.n === navMoves && cur === autoF.el ? v.querySelector('.f') : null;
+    app.classList.add('still');
+    if (first && first !== cur) { setFocus(first); autoF.el = first; } else reveal(cur);
+    void app.offsetHeight;
+    app.classList.remove('still');
+  }
   function lateFocus() {
     if (!lateWant || lateWant.id !== renderId || cur !== lateWant.from) return;
     var e = app.querySelector('[data-k="' + lateWant.path + '"]');
@@ -252,9 +331,14 @@
       if (my !== renderId) return;
       show(nodes);
       var want = restoring && s.focusPath ? app.querySelector('[data-k="' + s.focusPath + '"]') : null;
+      app.classList.add('still'); // retour sur un écran : rangées remises en place d'un coup, sans glisser
       setFocus(want || app.querySelector('.f.first') || (topNav[s.name] ? app.querySelector('.f') : null) || focusables()[0]);
+      void app.offsetHeight;
+      app.classList.remove('still');
+      enterAnim();
       // Élément ajouté plus tard (bande-annonce, distribution TMDB) : le focus y revient s'il n'a pas bougé entre-temps.
       lateWant = restoring && s.focusPath && !want ? { path: s.focusPath, id: my, from: cur } : null;
+      autoF = want || lateWant ? null : { id: my, el: cur, n: navMoves };
     }).catch(function (e) {
       if (my !== renderId) return;
       show(el('div', { cls: 'scroll' }, el('h1', { text: 'Oups' }), el('p', { cls: 'err', text: e.message || String(e) }),
@@ -374,9 +458,17 @@
     var box = el('div', { cls: 'home-info' }), cur0 = null;
     box.show = function (it, extra) {
       cur0 = it;
+      clearTimeout(box._t);
+      var t0 = Date.now(), quick = t0 - (box._at || 0) < 260;
+      box._at = t0;
+      // Le glissement part d'abord ; le texte suit dès que la sélection se pose (tout de suite à l'arrivée sur l'écran).
+      if (!box.isConnected || !box.firstChild) run();
+      else box._t = setTimeout(function () { if (cur0 === it) run(); }, quick ? 170 : 90);
+      function run() {
       var draw = function (d) {
         if (cur0 !== it) return;
         box.innerHTML = '';
+        if (!document.documentElement.classList.contains('noanim')) { box.classList.remove('swap'); void box.offsetWidth; box.classList.add('swap'); }
         if (d && d.l) add(box, el('img', { cls: 'logo', src: TMDB.img(d.l, 'w500') }));
         else add(box, el('h1', { text: d && d.title ? d.title : TMDB.clean(it.name).title }));
         var meta = [d && d.y || it.year, d && d.g, d && d.d ? Math.floor(d.d / 60) + ' h ' + (d.d % 60 < 10 ? '0' : '') + (d.d % 60) : '', d && d.r ? '★ ' + d.r.toFixed(1) : ''].filter(Boolean).join('  ·  ');
@@ -387,6 +479,7 @@
       var c = (it.kind === 'movie' || it.kind === 'series') ? TMDB.cached(it) : null;
       draw(c);
       if (!c && TMDB.hasKey() && (it.kind === 'movie' || it.kind === 'series')) TMDB.match(it).then(draw);
+      }
     };
     return box;
   }
@@ -498,7 +591,7 @@
       var info = infoPanel();
       var rows = el('div', { cls: 'home-rows vs' });
       var slot = {};
-      function place(name, nodes) { var s0 = slot[name]; if (!s0) return; s0.innerHTML = ''; add(s0, nodes); }
+      function place(name, nodes) { var s0 = slot[name]; if (!s0) return; s0.innerHTML = ''; add(s0, nodes); settle(rows); }
       ['night', 'resume', 'sport', 'top-movie', 'news', 'favs', 'because', 'top-series', 'recent-movie', 'recent-series', 'list', 'hint'].forEach(function (n) { slot[n] = el('div'); rows.appendChild(slot[n]); });
       var feat = movies.filter(function (m) { return m.image; })[0] || series[0];
       place('resume', rowOf('Reprendre la lecture', res, function (p) {
@@ -618,7 +711,7 @@
     var label = kind === 'movie' ? 'films' : 'séries', tk = kind === 'movie' ? 'movie' : 'tv';
     return recent(kind).catch(function () { return []; }).then(function (rec) {
       var info = infoPanel(), rows = el('div', { cls: 'home-rows vs' }), slot = {};
-      function place(n, nodes) { var s0 = slot[n]; if (!s0) return; s0.innerHTML = ''; add(s0, nodes); }
+      function place(n, nodes) { var s0 = slot[n]; if (!s0) return; s0.innerHTML = ''; add(s0, nodes); settle(rows); }
       ['top', 'recent', 'year', 'because', 'cats', 'hint'].forEach(function (n) { slot[n] = el('div'); rows.appendChild(slot[n]); });
       var extra = kind === 'movie' ? 'Film' : 'Série';
       place('recent', rowOf(kind === 'movie' ? 'Derniers films ajoutés' : 'Dernières séries ajoutées', rec, function (m) { return card(m, { info: info, extra: 'Nouveau' }); }));
@@ -1107,8 +1200,8 @@
           // Charge le guide des lignes qui deviennent visibles.
           var tick = setInterval(function () {
             if (!view.isConnected) { clearInterval(tick); return; }
-            var top = rows.scrollTop, h = rows.clientHeight;
-            Array.prototype.forEach.call(rows.children, function (r) { if (r.offsetTop >= top - 100 && r.offsetTop <= top + h + 100) fill(r, r._ch); });
+            var top = rows._y || 0, h = rows.clientHeight;
+            Array.prototype.forEach.call(rows.querySelectorAll('.g-row'), function (r) { if (r.offsetTop >= top - 100 && r.offsetTop <= top + h + 100) fill(r, r._ch); });
           }, 700);
         }, 1000);
         return view;
@@ -1266,7 +1359,7 @@
     league = parseInt(league, 10) || 61;
     var left = el('div', { cls: 'cats vs vlist', style: 'position:absolute;left:72px;top:150px;bottom:20px' }), right = el('div', { cls: 'vs vlist', style: 'position:absolute;left:480px;right:72px;top:150px;bottom:20px;overflow:hidden' });
     function show(lg, row) {
-      Array.prototype.forEach.call(left.children, function (c) { c.classList.toggle('on', c === row); });
+      Array.prototype.forEach.call(left.querySelectorAll('.cat'), function (c) { c.classList.toggle('on', c === row); });
       right.innerHTML = ''; add(right, el('div', { cls: 'loading', text: 'Chargement du classement…' }));
       FOOT.standings(lg).then(function (rows) {
         right.innerHTML = '';
@@ -1432,7 +1525,7 @@
     function cycle(label, store, values, labels, def) {
       var v = load(store, def), b = el('div', { cls: 'btn f' });
       function txt() { b.textContent = label + ' : ' + labels[values.indexOf(v) < 0 ? 0 : values.indexOf(v)]; }
-      b._ok = function () { v = values[(values.indexOf(v) + 1) % values.length]; save(store, v); txt(); if (store === 'theme') applyTheme(); };
+      b._ok = function () { v = values[(values.indexOf(v) + 1) % values.length]; save(store, v); txt(); if (store === 'theme') applyTheme(); if (store === 'anim') applyAnim(); };
       txt(); return b;
     }
     var city = el('input', { cls: 'inp f', type: 'text', value: load('weatherCity', ''), placeholder: 'Ville pour la météo de l\'écran de veille (ex. Paris, Dakar)', 'data-k': 'city', style: 'margin-top:14px' });
@@ -1440,6 +1533,7 @@
     city._done = function () { save('weatherCity', city.value.trim()); save('wxCache', null); toast('Ville enregistrée'); };
     return el('div', { cls: 'panel' }, el('h2', { text: 'Thème, veille et confort', style: 'margin-top:0' }),
       cycle('Thème', 'theme', ['cinema', 'glass', 'oled', 'auto'], ['Cinéma (bleu nuit)', 'Verre (photos plein cadre, effet verre)', 'Nuit OLED (noir pur)', 'Automatique (OLED de 20 h à 7 h)'], 'cinema'),
+      cycle('Animations', 'anim', ['smooth', 'off'], ['fluides (façon Apple TV)', 'instantanées (si la TV rame)'], 'smooth'),
       cycle('Écran de veille', 'saverMin', [5, 10, 3, 0], ['après 5 min', 'après 10 min', 'après 3 min', 'jamais'], 5),
       cycle('« Toujours là ? »', 'stillHours', [3, 4, 2, 0], ['après 3 h', 'après 4 h', 'après 2 h', 'jamais'], 3),
       cycle('Réserve de lecture', 'turbo', [false, true], ['normale', 'renforcée (Turbo : moins de coupures, démarrage +1 à 2 s)'], false),
@@ -2000,9 +2094,11 @@
     if (g && !was && bdUrl) { frostUrl = null; makeFrost(bdUrl); }
     if (!g && was) { var top = $('#top'); if (top) top.classList.remove('away'); setFrost(null); }
   }
-  applyTheme(); setInterval(applyTheme, 60000);
+  function applyAnim() { document.documentElement.classList.toggle('noanim', load('anim', 'smooth') === 'off'); }
+  applyTheme(); applyAnim(); setInterval(applyTheme, 60000);
 
   // ---------------- écran de veille (affiches, heure, météo, prochain match) ----------------
+  var lastArrow = 0, lastArrowAt = 0;
   var lastInput = Date.now(), saverOn = false, saverT = null, saverFlip = false;
   function wx() {
     var city = load('weatherCity', '');
@@ -2164,6 +2260,13 @@
         if (k === K.UP) move('up'); else if (k === K.DOWN || k === K.DONE || k === K.ENTER) move('down');
       }
       return;
+    }
+    if (k === K.LEFT || k === K.RIGHT || k === K.UP || k === K.DOWN) {
+      // Touche maintenue sur une TV qui ne suit pas : les répétitions arrivées en retard sont sautées,
+      // la sélection s'arrête dès qu'on relâche (au lieu de continuer sur sa lancée).
+      var nowT = performance.now(), age = ev.timeStamp > 0 && ev.timeStamp < nowT + 1000 ? nowT - ev.timeStamp : 0;
+      if (k === lastArrow && nowT - lastArrowAt < 350 && age > 140) { ev.preventDefault(); return; }
+      lastArrow = k; lastArrowAt = nowT; navMoves++;
     }
     if (k === K.LEFT) move('left');
     else if (k === K.RIGHT) move('right');

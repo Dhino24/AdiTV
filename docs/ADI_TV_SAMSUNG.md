@@ -41,6 +41,16 @@ port 26101 → activez l'interrupteur de connexion. La TV apparaît dans la list
 ADI TV apparaît dans **Accueil → Applications** de la TV. Au premier lancement : adresse du serveur, identifiant et
 mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 
+## Nouveautés 1.8.0 : navigation fluide « façon Apple TV »
+
+- **Plus rien ne saute** : les rangées d'affiches, l'accueil, Films, Séries, la liste des chaînes, le guide et les réglages **glissent** en douceur au lieu de sauter d'un coup. Le mouvement est confié à la carte graphique de la TV (la page n'est pas redessinée), donc il reste aussi réactif qu'avant.
+- **La sélection reste en 2e position** dans une rangée : c'est la rangée qui glisse dessous, la carte précédente reste visible à gauche. En bout de rangée, la sélection s'arrête simplement.
+- **Accueil, Films et Séries** : la rangée choisie se cale en haut de la zone des rangées, titre toujours visible. Les rangées qui arrivent après coup (Sport en direct, Nouveautés, Top 10) ne poussent plus la sélection hors de l'écran : en arrivant sur l'écran, la sélection va sur la première rangée.
+- **▲ vers le menu du haut** : arrivée sur l'onglet de l'écran affiché (Accueil, Films…), comme sur Apple TV.
+- **Touche maintenue puis relâchée** : la sélection s'arrête net, sans « rattrapage » des appuis en retard.
+- **Arrivée sur un écran** : court fondu avec léger glissement vers le haut ; le panneau d'infos de l'accueil se met à jour une fois la sélection posée.
+- **Si la TV rame** : Réglages → **Animations : instantanées** remet le défilement d'avant (sans glissement). Par défaut : « fluides (façon Apple TV) ».
+
 ## Nouveautés 1.7.0 : fiche film et série « cinéma »
 
 - **Fond plein écran** : l'affiche verticale disparaît quand une image de fond existe (elle reste en repli à droite s'il n'y en a pas). Titre, infos, résumé et boutons dans une colonne à gauche, sur un dégradé qui garde le texte lisible même sur une image claire.

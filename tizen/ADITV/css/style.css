@@ -373,3 +373,21 @@ html.onfiche #bdshade {
 .more-box h2 { font-size: 44px; margin: 10px 0 26px; }
 .more-txt { font-size: 30px; line-height: 1.5; color: rgba(245,247,250,0.92); max-height: 495px; overflow: hidden; }
 .more-hint { margin-top: 30px; font-size: 21px; color: var(--ftext2); }
+
+/* ================= Navigation fluide, façon Apple TV (1.8.0) =================
+   Rangées et listes glissent par transform (animé par la carte graphique) : aucune page redessinée pendant le mouvement.
+   Les rangées ne se découpent plus elles-mêmes : c'est l'écran qui coupe (les affiches glissent jusqu'au bord). */
+.row { overflow: visible; transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* Calques gardés d'un mouvement à l'autre (pas recréés à chaque glissement : départ sans à-coup). */
+.home-rows .row, .scroll .row { will-change: transform; }
+.vtrk { transform: translate3d(0, 0, 0); transition: transform 0.44s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.card { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#app.enter { animation: scr-in 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes scr-in { from { opacity: 0; transform: translate3d(0, 18px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+.home-info.swap { animation: info-in 0.3s ease-out both; }
+@keyframes info-in { from { opacity: 0; } to { opacity: 1; } }
+/* Retour sur un écran : tout est remis en place d'un coup. */
+#app.still .row, #app.still .vtrk { transition: none !important; }
+/* Réglage « Animations : instantanées » (TV qui rame) : même placement, sans mouvement. */
+html.noanim .row, html.noanim .vtrk, html.noanim .card { transition: none !important; }
+html.noanim #app.enter, html.noanim .home-info.swap { animation: none !important; }
