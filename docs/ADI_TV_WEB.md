@@ -53,6 +53,10 @@ Compter un PC récent : deux flux décodés et une image 1080p encodée en direc
 - Sur ordinateur, la barre d'onglets se place en haut.
 - **Comme une appli** : sur iPhone, Safari → Partager → « Sur l'écran d'accueil » ; sur Android, Chrome → ⋮ → « Ajouter à l'écran d'accueil ». ADI TV s'ouvre alors en plein écran, avec sa propre icône.
 
+## Bandes-annonces dans YouTube sur la Samsung (1.3.2)
+
+Quand la TV ouvre l'appli YouTube, ADI TV Web lui envoie la bonne vidéo, comme un téléphone qui caste : il lit l'identifiant d'écran YouTube de la TV (port 8080 de la TV), se jumelle avec YouTube puis demande la lecture. Rien à installer. Le résultat s'affiche dans la fenêtre d'ADI TV Web (« Bande-annonce YouTube … envoyée à la TV »).
+
 ## Bandes-annonces pour la TV Samsung (1.2)
 
 La TV Samsung ne sait pas lire YouTube dans une appli. ADI TV Web récupère la vidéo de la bande-annonce avec **yt-dlp** et la transmet à la TV (protégé par le code TV).

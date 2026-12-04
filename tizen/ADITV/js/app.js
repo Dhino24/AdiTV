@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.6.3';
+  var VERSION = '1.6.4';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -387,14 +387,23 @@
   var YT_APP = '111299001912';
   function openTrailer(key, title) {
     if (ON_TV && window.tizen && tizen.application) {
-      try {
-        var data = [new tizen.ApplicationControlData('PAYLOAD', [JSON.stringify({ values: 'v=' + key })])];
-        var ac = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/view', 'https://www.youtube.com/watch?v=' + key, null, null, data);
-        tizen.application.launchAppControl(ac, YT_APP, function () { saveNow(); }, function () { trailerViaPc(key, title, true); });
-        return;
-      } catch (e) { /* YouTube absent : on tente le PC */ }
+      // YouTube s'ouvre sur son accueil : le PC (ADI TV Web) lui envoie ensuite la vidéo, comme un téléphone qui caste.
+      var pc = mpxPc(), done = false;
+      var go = function () { if (done) return; done = true; launchYoutube(key, title); };
+      if (!pc) { go(); return; }
+      var x = new XMLHttpRequest(); x.open('GET', pc.url + '/api/ytcast/' + encodeURIComponent(key) + '?k=' + encodeURIComponent(pc.code), true); x.timeout = 2500;
+      x.onload = x.onerror = x.ontimeout = go; x.send();
+      setTimeout(go, 3000);
+      return;
     }
     trailerViaPc(key, title, false);
+  }
+  function launchYoutube(key, title) {
+    try {
+      var data = [new tizen.ApplicationControlData('PAYLOAD', [JSON.stringify({ values: 'v=' + key })])];
+      var ac = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/view', 'https://www.youtube.com/watch?v=' + key, null, null, data);
+      tizen.application.launchAppControl(ac, YT_APP, function () { saveNow(); }, function () { trailerViaPc(key, title, true); });
+    } catch (e) { trailerViaPc(key, title, true); }
   }
   function trailerViaPc(key, title, ytFailed) {
     var pc = mpxPc();

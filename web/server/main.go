@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-var version = "1.3.1"
+var version = "1.3.2"
 
 const userAgent = "ADITV-Web/1.1"
 
