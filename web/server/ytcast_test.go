@@ -11,7 +11,7 @@ import (
 
 func TestYtCastSendsVideoToTV(t *testing.T) {
 	var mu sync.Mutex
-	dialCalls, binds := 0, 0
+	dialCalls, binds, before := 0, 0, 0
 	var sent string
 	dial := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
@@ -64,5 +64,15 @@ func TestYtCastSendsVideoToTV(t *testing.T) {
 	}
 	if sent != "abcDEF12345" || binds < 2 {
 		t.Fatalf("vidéo envoyée %q, connexions %d", sent, binds)
+	}
+	// 2e fois : jeton gardé, pas besoin d'interroger la TV.
+	mu.Lock()
+	before, sent = dialCalls, ""
+	mu.Unlock()
+	if err := ytCast("127.0.0.1", "zyx987654321"); err != nil {
+		t.Fatal(err)
+	}
+	if sent != "zyx987654321" || dialCalls != before {
+		t.Fatalf("2e envoi %q, appels DIAL %d -> %d", sent, before, dialCalls)
 	}
 }
