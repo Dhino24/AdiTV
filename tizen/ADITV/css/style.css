@@ -391,3 +391,7 @@ html.onfiche #bdshade {
 /* Réglage « Animations : instantanées » (TV qui rame) : même placement, sans mouvement. */
 html.noanim .row, html.noanim .vtrk, html.noanim .card { transition: none !important; }
 html.noanim #app.enter, html.noanim .home-info.swap { animation: none !important; }
+
+/* 1.8.1 : cartes de chaîne : logo entier et centré sur fond sombre (avant : rogné par « cover »). */
+.card.chan .img { background-color: #132233; background-size: contain; background-origin: content-box; padding: 30px 56px; }
+html.oled .card.chan .img { background-color: #0E1217; }

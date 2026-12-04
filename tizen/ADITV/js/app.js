@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.8.0';
+  var VERSION = '1.8.1';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -538,7 +538,7 @@
     o = o || {};
     var land = !!o.land;
     var meta = o.sub != null ? o.sub : [it.year, it.rating ? '★ ' + Number(it.rating).toFixed(1) : ''].filter(Boolean).join(' · ');
-    var c = el('div', { cls: 'card f' + (land ? ' land' : ''), 'data-k': (o.keyPrefix || '') + it.kind + it.id, ok: o.ok || function () { go(it.kind === 'movie' ? 'movie' : 'serie', it.id); },
+    var c = el('div', { cls: 'card f' + (land ? ' land' : '') + (it.kind === 'sp' || it.kind === 'f' || it.kind === 'live' ? ' chan' : ''), 'data-k': (o.keyPrefix || '') + it.kind + it.id, ok: o.ok || function () { go(it.kind === 'movie' ? 'movie' : 'serie', it.id); },
       onfocus: o.info ? function () { o.info.show(it, o.extra); } : null },
       el('div', { cls: 'img', bg: it.image }, it.image ? '' : it.name),
       o.progress != null ? el('div', { cls: 'bar' }, el('i', { style: 'width:' + Math.min(100, o.progress * 100) + '%' })) : null,

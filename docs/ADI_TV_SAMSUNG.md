@@ -41,6 +41,10 @@ port 26101 → activez l'interrupteur de connexion. La TV apparaît dans la list
 ADI TV apparaît dans **Accueil → Applications** de la TV. Au premier lancement : adresse du serveur, identifiant et
 mot de passe de votre fournisseur (OK sur un champ ouvre le clavier de la TV).
 
+## Nouveautés 1.8.1
+
+- **Logos de chaînes entiers** : dans les rangées (Sport en direct, chaînes favorites, résultats de recherche), le logo de la chaîne est affiché en entier et centré sur un fond sombre. Avant, il était agrandi et rogné.
+
 ## Nouveautés 1.8.0 : navigation fluide « façon Apple TV »
 
 - **Plus rien ne saute** : les rangées d'affiches, l'accueil, Films, Séries, la liste des chaînes, le guide et les réglages **glissent** en douceur au lieu de sauter d'un coup. Le mouvement est confié à la carte graphique de la TV (la page n'est pas redessinée), donc il reste aussi réactif qu'avant.
