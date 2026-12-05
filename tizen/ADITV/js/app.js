@@ -539,11 +539,15 @@
         var a = list[i];
         b.classList.toggle('hidden', !a);
         if (!a) { if (cur === b) setFocus(btns[0]); return; }
+        b._act = a.ok;
+        // Même bouton qu'avant (cas courant d'une affiche à l'autre) : rien n'est réécrit, donc rien n'est redessiné.
+        var sig = a.label + '|' + a.icon + '|' + !!a.primary + '|' + !!a.on;
+        if (b._sig === sig) return;
+        b._sig = sig;
         b.classList.toggle('primary', !!a.primary);
         b.classList.toggle('inlist', !!a.on);
         b.firstChild.innerHTML = FICONS[a.icon] || '';
         b.lastChild.textContent = a.label;
-        b._act = a.ok;
       });
     }
     box.show = function (it, extra, spec) {

@@ -123,9 +123,9 @@ html.glass .btn.focus { box-shadow: var(--ring); transform: scale(1.045); }
 
 /* Plus bas que la première rangée : actions effacées, rangées remontées d'un cran (transform seul, animé par la carte graphique).
    La zone des rangées dépasse de 84 px sous l'écran pour que le bas reste rempli une fois remontée. */
-.home-rows { bottom: -84px; transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.home-rows { bottom: -84px; transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); will-change: transform; } /* calque permanent : pas de calque créé puis détruit (= tout redessiner) à chaque glissement */
 .home-rows.deep { transform: translate3d(0, -84px, 0); }
-.hi-acts { transition: opacity 0.2s; }
+.hi-acts { transition: opacity 0.2s; will-change: opacity; }
 .home-info.deep .hi-acts { opacity: 0; visibility: hidden; }
 #app.still .home-rows, html.noanim .home-rows, html.noanim .hi-acts { transition: none !important; }
 
