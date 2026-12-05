@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '2.2.0';
+  var VERSION = '2.3.0';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -387,7 +387,7 @@
   }
   function render(restoring) {
     var s = stack[stack.length - 1], my = ++renderId;
-    var topNav = { home: 1, movies: 1, series: 1, live: 1, radio: 1, search: 1, list: 1, settings: 1 };
+    var topNav = { home: 1, movies: 1, series: 1, live: 1, search: 1, list: 1, settings: 1 };
     $('#top').classList.toggle('hidden', s.name === 'login');
     Array.prototype.forEach.call(document.querySelectorAll('.nv'), function (n) { n.classList.toggle('sel', n.getAttribute('data-go') === s.name); });
     // Aucune sélection fantôme : le menu du haut reste à l'écran d'un écran à l'autre.
@@ -420,7 +420,7 @@
     });
   }
   // Menu du haut : icônes (mêmes dessins que sur Fire TV), nom affiché sous l'icône sélectionnée.
-  [['search', 'Rechercher', 'search'], ['home', 'Accueil', 'home'], ['movies', 'Films', 'movies'], ['series', 'Séries', 'tv'], ['live', 'En direct', 'live'], ['radio', 'Radios', 'radio'], ['foot', 'FootAdi', 'ball'],
+  [['search', 'Rechercher', 'search'], ['home', 'Accueil', 'home'], ['movies', 'Films', 'movies'], ['series', 'Séries', 'tv'], ['live', 'En direct', 'live'], ['foot', 'FootAdi', 'ball'],
     ['list', 'Ma liste', 'bookmark'], ['settings', 'Réglages', 'settings']].forEach(function (t) {
     var n = el('div', { cls: 'nv f', 'data-go': t[0] }, el('span', { cls: 'ic' }), el('span', { cls: 'lb', text: t[1] }));
     n.firstChild.innerHTML = ICONS[t[2]] || '';
@@ -1606,163 +1606,6 @@
     });
   };
 
-  // ---------------- Radios (Radio Browser) ----------------
-  // Son seul : lecteur natif Samsung (AVPlay) sur la TV, élément audio ailleurs. La radio continue pendant qu'on
-  // navigue dans ADI TV ; elle s'arrête dès qu'une vidéo démarre, avec la touche Stop, ou appli en arrière-plan.
-  var RA = { st: null, state: 'off', msg: '', av: false, el: null, onChange: null };
-  function raSet(state, msg) {
-    RA.state = state; RA.msg = msg || '';
-    // Radio en cours : l'icône « Radios » du menu devient un égaliseur animé.
-    var n = $('#nav .nv[data-go="radio"]');
-    if (n) {
-      if (!n._eq) { n._eq = el('span', { cls: 'eq' }, el('i'), el('i'), el('i')); n.firstChild.appendChild(n._eq); }
-      n.classList.toggle('onair', !!RA.st && (state === 'on' || state === 'loading'));
-      n._eq.classList.toggle('wait', state === 'loading');
-    }
-    if (RA.onChange) RA.onChange();
-  }
-  function raHalt() {
-    if (RA.av) { RA.av = false; try { webapis.avplay.stop(); webapis.avplay.close(); } catch (e) { } }
-    if (RA.el) { RA.el.onerror = RA.el.onplaying = RA.el.onwaiting = null; try { RA.el.pause(); RA.el.removeAttribute('src'); RA.el.load(); } catch (e) { } }
-  }
-  function radioStop() { if (!RA.st) return; raHalt(); RA.st = null; raSet('off'); }
-  function radioPlay(st) {
-    raHalt();
-    RA.st = st; raSet('loading');
-    var mine = st;
-    RADIO.click(st.id);
-    var rec = (load(pk('radioRecent'), []) || []).filter(function (x) { return x.id !== st.id; });
-    rec.unshift(st); save(pk('radioRecent'), rec.slice(0, 12));
-    function fail() { if (RA.st !== mine) return; raHalt(); raSet('error', 'Cette radio ne répond pas en ce moment. Essayez-en une autre.'); }
-    function playing() { if (RA.st === mine && RA.state !== 'on') raSet('on'); }
-    if (HAS_AV) {
-      var av = webapis.avplay;
-      try {
-        av.open(st.url); RA.av = true;
-        try { av.setDisplayRect(0, 0, 1, 1); } catch (e) { /* son seul */ }
-        av.setListener({ onbufferingstart: function () { if (RA.st === mine) raSet('loading'); }, onbufferingcomplete: playing, oncurrentplaytime: playing,
-          onstreamcompleted: fail, onerror: fail, onevent: function () { }, ondrmevent: function () { }, onsubtitlechange: function () { } });
-        try { av.setTimeoutForBuffering(15); } catch (e) { }
-        av.prepareAsync(function () { if (RA.st !== mine) return; try { av.play(); } catch (e) { fail(); return; } playing(); }, fail);
-      } catch (e) { fail(); }
-    } else {
-      var a = RA.el || (RA.el = new Audio());
-      a.onplaying = playing; a.onwaiting = function () { if (RA.st === mine) raSet('loading'); }; a.onerror = fail;
-      a.src = st.url;
-      var pr = a.play(); if (pr && pr.catch) pr.catch(function () { });
-    }
-    // Pas de son au bout de 20 s : radio injoignable.
-    setTimeout(function () { if (RA.st === mine && RA.state === 'loading') fail(); }, 20000);
-  }
-  function radioFav(st) { var f = load(pk('radioFavs'), {}) || {}; return !!f[st.id]; }
-  function radioToggleFav(st) {
-    var f = load(pk('radioFavs'), {}) || {};
-    if (f[st.id]) delete f[st.id]; else f[st.id] = Object.assign({ at: Date.now() }, st);
-    save(pk('radioFavs'), f);
-    return !!f[st.id];
-  }
-  var RCATS = [['__fav', '★ Mes radios'], ['__recent', 'Écoutées récemment'], ['FR', 'France'], ['SN', 'Sénégal'],
-    ['__afr', 'Afrique francophone'], ['BE', 'Belgique'], ['CH', 'Suisse'], ['CA', 'Canada'], ['__top', 'Top mondial'], ['__search', 'Rechercher une radio']];
-  var AFRIQUE = ['CI', 'CM', 'ML', 'BF', 'GN', 'BJ', 'TG', 'CD', 'CG', 'GA', 'NE', 'MG'];
-  function radioList(key) {
-    if (key === '__fav') return Promise.resolve(sorted(load(pk('radioFavs'), {}) || {}));
-    if (key === '__recent') return Promise.resolve(load(pk('radioRecent'), []) || []);
-    if (key === '__afr') return RADIO.countries(AFRIQUE);
-    if (key === '__top') return RADIO.top();
-    return RADIO.country(key);
-  }
-  SCREENS.radio = function () {
-    var catBox = el('div', { cls: 'cats vs vlist' }), stBox = el('div', { cls: 'chs vs vlist' }), pv = el('div', { cls: 'preview lpanel rprev' });
-    var head = el('div', { cls: 'lph', text: 'Radios' }), shownKey = null, loadT = null, stations = [], shown = null;
-    function sub(st) { return [st.tags.join(' · '), st.cc && st.cc !== shownKey ? st.cc : ''].filter(Boolean).join('  ·  '); }
-    // Logo de la radio s'il se charge (beaucoup de logos de l'annuaire sont absents ou cassés), sinon son initiale.
-    function logo(st, cls) {
-      var d = el('div', { cls: cls, text: st.name.charAt(0).toUpperCase() });
-      if (st.logo) { var im = new Image(); im.onload = function () { if (im.naturalWidth > 8) { d.textContent = ''; d.style.backgroundImage = 'url("' + safeUrl(st.logo) + '")'; } }; im.src = safeUrl(st.logo); }
-      return d;
-    }
-    function preview(st) {
-      shown = st;
-      pv.innerHTML = '';
-      var on = RA.st && RA.st.id === st.id, live = on && RA.state === 'on';
-      var star = fbtn('', 'star', 'rfav', null);
-      function paint(v) { star.classList.toggle('inlist', v); star.firstChild.innerHTML = FICONS[v ? 'starOn' : 'star']; star.lastChild.textContent = v ? 'Retirer de Mes radios' : 'Ajouter à Mes radios'; }
-      paint(radioFav(st));
-      star._ok = function () { paint(radioToggleFav(st)); drawList(); };
-      var tech = [st.country || st.cc, st.codec, st.br ? st.br + ' kbit/s' : ''].filter(Boolean).join('  ·  ');
-      add(pv, [el('div', { cls: 'pvis' }, logo(st, 'plogo rlogo'), el('span', { cls: 'tag' + (live ? ' onair' : ''), text: live ? 'EN ÉCOUTE' : on && RA.state === 'loading' ? 'CONNEXION…' : 'RADIO' })),
-        el('div', { cls: 'kicker', text: tech }), el('div', { cls: 'now', text: st.name }),
-        st.tags.length ? el('div', { cls: 'next', text: st.tags.join(' · ') }) : null,
-        on && RA.state === 'error' ? el('p', { cls: 'err', text: RA.msg }) : null,
-        el('div', { cls: 'pacts' }, fbtn(on && RA.state !== 'error' ? 'Arrêter' : 'Écouter', on && RA.state !== 'error' ? 'stop' : 'play', 'rplay', function () { toggle1(st); }, true)),
-        el('div', { cls: 'pacts' }, star)]);
-    }
-    function toggle1(st) { if (RA.st && RA.st.id === st.id && RA.state !== 'error') radioStop(); else radioPlay(st); }
-    function drawList(keepFocus) {
-      var keep = cur && stBox.contains(cur) ? cur.getAttribute('data-k') : null, inp = stBox.querySelector('.rsearch');
-      Array.prototype.slice.call(stBox.querySelectorAll('.ch, .empty')).forEach(function (x) { x.parentNode.removeChild(x); });
-      stations.forEach(function (st, i) {
-        var playing = RA.st && RA.st.id === st.id && RA.state !== 'error';
-        add(stBox, el('div', { cls: 'ch f rst' + (playing ? ' playing' : ''), 'data-k': 'r' + st.id, ok: function () { toggle1(st); }, onfocus: function () { preview(st); } },
-          el('div', { cls: 'num', text: String(i + 1) }), logo(st, 'logo'),
-          el('div', { style: 'min-width:0' }, el('div', { cls: 'cn', text: st.name }), el('div', { cls: 'cnow', text: sub(st) })),
-          playing ? el('div', { cls: 'eq' + (RA.state === 'loading' ? ' wait' : '') }, el('i'), el('i'), el('i')) : radioFav(st) ? el('div', { cls: 'star', text: '★' }) : null));
-      });
-      if (!stations.length && !(inp && !inp.value.trim())) add(stBox, el('p', { cls: 'empty', text: shownKey === '__fav' ? 'Aucune radio. Sur une radio : « Ajouter à Mes radios ».' : shownKey === '__recent' ? 'Aucune radio écoutée pour l\'instant.' : 'Aucune radio ici.' }));
-      if (keep && keepFocus !== false) { var k = stBox.querySelector('[data-k="' + keep + '"]'); if (k) setFocus(k, true); }
-    }
-    function pick(key, row) {
-      Array.prototype.forEach.call(catBox.querySelectorAll('.cat'), function (c) { c.classList.toggle('on', c === row); });
-      if (shownKey === key) return;
-      shownKey = key; save('radioKey', key);
-      stations = []; stBox.innerHTML = '';
-      var label = row.lastChild.textContent.replace(/^★\s*/, '');
-      head.textContent = label;
-      if (key === '__search') {
-        var q = el('input', { cls: 'inp f rsearch', type: 'search', placeholder: 'Nom de la radio (OK pour écrire)', 'data-k': 'rq', value: load('radioQ', '') || '' });
-        q._ok = function () { q.focus(); };
-        q._done = function () {
-          var v = q.value.trim(); save('radioQ', v);
-          if (v.length < 2) { stations = []; drawList(); return; }
-          head.textContent = 'Recherche…';
-          RADIO.search(v).then(function (l) { if (shownKey !== key) return; stations = l; head.textContent = label + '  ·  ' + l.length; drawList(); if (l[0]) preview(l[0]); })
-            .catch(function (e) { if (shownKey !== key) return; head.textContent = label; stations = []; drawList(); add(stBox, el('p', { cls: 'err', text: e.message })); });
-        };
-        add(stBox, q);
-        if (q.value) q._done();
-        return;
-      }
-      add(stBox, el('div', { cls: 'loading', text: 'Chargement…' }));
-      radioList(key).then(function (l) {
-        if (shownKey !== key) return;
-        stBox.innerHTML = ''; stations = l;
-        head.textContent = label + (l.length ? '  ·  ' + l.length : '');
-        drawList(); if (l[0]) preview(l[0]); else { pv.innerHTML = ''; }
-      }).catch(function (e) { if (shownKey !== key) return; stBox.innerHTML = ''; add(stBox, el('p', { cls: 'err', text: e.message })); });
-    }
-    RCATS.forEach(function (c) {
-      if (c[0] === '__fav' && !Object.keys(load(pk('radioFavs'), {}) || {}).length) return;
-      if (c[0] === '__recent' && !(load(pk('radioRecent'), []) || []).length) return;
-      var row = el('div', { cls: 'cat f', 'data-k': 'rc' + c[0] }, el('span', { cls: 'cnt' }), c[1]);
-      row._focus = function () { clearTimeout(loadT); loadT = setTimeout(function () { pick(c[0], row); }, 400); };
-      row._ok = function () { pick(c[0], row); setTimeout(function () { var f = stBox.querySelector('.f'); if (f) setFocus(f); }, 60); };
-      add(catBox, row);
-    });
-    // Mise à jour de la liste et de l'aperçu quand la radio démarre, s'arrête ou ne répond pas.
-    RA.onChange = function () {
-      if (!stBox.isConnected) { RA.onChange = null; return; }
-      drawList();
-      if (shown) { var f = cur && pv.contains(cur) ? cur.getAttribute('data-k') : null; preview(shown); if (f) { var e = pv.querySelector('[data-k="' + f + '"]'); if (e) setFocus(e, true); } }
-    };
-    var want = load('radioKey', null), first = (want && catBox.querySelector('[data-k="rc' + want + '"]')) || catBox.querySelector('[data-k="rcFR"]');
-    if (RA.st) first = catBox.querySelector('[data-k="rc__recent"]') || first;
-    if (first) { first.classList.add('first'); setTimeout(function () { pick(first.getAttribute('data-k').slice(2), first); }, 0); }
-    return el('div', { cls: 'scroll', style: 'padding-top:0' }, el('h1', { text: 'Radios' }), el('div', { cls: 'live radio' },
-      el('div', { cls: 'lpanel lcats' }, el('div', { cls: 'lph', text: 'Catégories' }), catBox), el('div', { cls: 'lpanel lchs' }, head, stBox), pv),
-      el('p', { cls: 'muted rnote', text: 'Annuaire libre Radio Browser. La radio continue pendant que vous naviguez ; une vidéo, la touche Stop ou « Arrêter » l\'arrêtent.' }));
-  };
-
-  // ---------- guide TV en grille (maintenant → +3 h 30) ----------
   SCREENS.guide = function (key) {
     return liveIndex().then(function (idx) {
       var list = famList(idx, key || '__fav');
@@ -2630,21 +2473,35 @@
       opt(favs[ch.id] ? '★ Retirer des favoris' : '☆ Ajouter aux favoris', false, function () { toggle(favs, 'favorites', ch.id, { kind: 'live', id: ch.id, name: ch.display || ch.name, image: ch.image }); closeOpts(); toast(favs[ch.id] ? 'Ajoutée aux favoris' : 'Retirée des favoris'); });
       if (ch.variants && ch.variants.length > 1) opt('Autre version de la chaîne (' + ch.variants.length + ')', false, function () { closeOpts(); nextVariant('Changement de version'); });
       opt('Format : ' + (P.fmt === 'ts' ? 'MPEG-TS → passer en HLS' : 'HLS → passer en MPEG-TS'), false, function () { closeOpts(); P.fmt = P.fmt === 'ts' ? 'm3u8' : 'ts'; retryN = 0; startLive(); });
-      if (P.list.length > 1) opt('▦  Multiplex : 2 chaînes à l\'écran', false, function () { pickSecond(); });
+      opt('▦  Multiplex : 2 chaînes à l\'écran', false, function () {
+        var a = P.ch, la = P.list, ka = P.fam;
+        closeOpts();
+        chanPicker({ title: 'Choisissez la 2e chaîne', sub: 'À côté de « ' + (a.display || a.name) + ' ». Le Multiplex utilise 2 connexions de votre abonnement.', other: a, startKey: ka, startList: la,
+          onPick: function (ch, list, key) { if (P && P.ch === a) startMultiplex(a, ch, la, list, ka, key); } });
+      });
     }
     o.classList.remove('hidden');
     o._list = list; o._i = 0;
     var on = list.filter(function (x) { return x.classList.contains('on'); })[0];
     o._i = on ? list.indexOf(on) : 0;
-    if (list[o._i]) list[o._i].classList.add('focus');
+    o.scrollTop = 0;
+    if (list[o._i]) { list[o._i].classList.add('focus'); optsReveal(o, list[o._i]); }
   }
-  function closeOpts() { $('#opts').classList.add('hidden'); }
+  function closeOpts() { $('#opts').classList.add('hidden'); document.body.classList.remove('mmenu'); }
   function optsKey(k) {
     var o = $('#opts'), l = o._list || [];
     if (k === K.BACK || k === K.ESC || k === K.BKSP || k === K.LEFT) { closeOpts(); return; }
     if (!l.length) return;
-    if (k === K.UP || k === K.DOWN) { l[o._i].classList.remove('focus'); o._i = (o._i + (k === K.UP ? -1 : 1) + l.length) % l.length; l[o._i].classList.add('focus'); }
+    if (k === K.UP || k === K.DOWN) { l[o._i].classList.remove('focus'); o._i = (o._i + (k === K.UP ? -1 : 1) + l.length) % l.length; l[o._i].classList.add('focus'); optsReveal(o, l[o._i]); }
     else if (k === K.ENTER) l[o._i]._ok();
+  }
+  // Panneau plus haut que l'écran : il défile pour garder l'option choisie visible (titre de rubrique compris).
+  function optsReveal(o, e) {
+    if (o._list && e === o._list[0]) { o.scrollTop = 0; return; } // première option : titre du panneau visible
+    var H = o.clientHeight, top = e.offsetTop, h = e.offsetHeight, y = o.scrollTop, m = 110;
+    var p = e.previousElementSibling; if (p && p.classList.contains('oh')) top = p.offsetTop;
+    if (top - m < y) y = top - m; else if (e.offsetTop + h + m > y + H) y = e.offsetTop + h + m - H;
+    o.scrollTop = Math.max(0, y);
   }
   // Bandeau de zapping : numéro, logo, nom, programme en cours (barre de progression) et suivant.
   var zapT = null;
@@ -2670,7 +2527,6 @@
   }
   var engine = {
     open: function (url, startMs, live, onErr, rect, opts) {
-      radioStop();
       this.close();
       rect = rect || [0, 0, 1920, 1080]; opts = opts || {};
       document.body.classList.add('playing');
@@ -2907,18 +2763,195 @@
 
 
   // ---------------- Multiplex (2 chaînes, réalisateur sur les buts) ----------------
-  function pickSecond() {
-    var o = $('#opts'); o.innerHTML = '';
-    var list = [];
-    add(o, [el('h2', { text: 'Multiplex' }), el('p', { cls: 'muted', text: 'Choisissez la 2e chaîne. Utilise 2 connexions de votre abonnement.' })]);
-    var box = el('div', { style: 'max-height:760px;overflow:hidden' });
-    add(o, box);
-    P.list.filter(function (c) { return c.id !== P.ch.id; }).slice(0, 80).forEach(function (c) {
-      var e = el('div', { cls: 'opt', text: c.display || c.name }); e._ok = function () { closeOpts(); startMultiplex(P.ch, c, P.list); };
-      list.push(e); add(box, e);
+  // Choix d'une chaîne pour le Multiplex : toutes les catégories (comme En direct), recherche par nom et chaînes
+  // des matchs en cours (FootAdi). Plein écran par-dessus la vidéo ; la liste suit la sélection (vers le bas aussi).
+  var PK = null;
+  function chanPicker(o) {
+    var root = $('#mpick');
+    if (!root) { root = el('div', { id: 'mpick', cls: 'hidden' }); document.body.appendChild(root); }
+    root.innerHTML = ''; root.classList.remove('hidden', 'col1'); document.body.classList.add('pk');
+    var catBox = el('div', { cls: 'pk-cats' }), catTrk = el('div', { cls: 'pk-trk' }), chBox = el('div', { cls: 'pk-chs' }), chTrk = el('div', { cls: 'pk-trk' });
+    var head = el('div', { cls: 'lph', text: 'Chaînes' });
+    var inp = el('input', { cls: 'pk-inp', type: 'text', placeholder: '🔍  Rechercher une chaîne' });
+    catBox.appendChild(catTrk); chBox.appendChild(chTrk);
+    add(root, [el('div', { cls: 'pk-k', text: 'Multiplex' }), el('h2', { text: o.title }), el('div', { cls: 'pk-sub', text: o.sub || '' }),
+      el('div', { cls: 'pk-cols' }, el('div', { cls: 'pk-left' }, el('div', { cls: 'lph', text: 'Catégories' }), catBox), el('div', { cls: 'pk-right' }, head, chBox)),
+      el('div', { cls: 'pk-hint', text: '▲ ▼  choisir   ·   ▶  les chaînes   ·   ◀  les catégories   ·   CH+ / CH−  page suivante   ·   OK  valider   ·   Retour  annuler' })]);
+    var st = PK = { o: o, root: root, col: 0, ci: 0, hi: 0, cats: [], rows: [], key: null, inp: inp, loadT: null, nowT: null, gen: 0 };
+    add(catTrk, el('div', { cls: 'loading', text: 'Chargement…' }));
+    liveIndex().then(function (idx) {
+      if (PK !== st) return;
+      st.idx = idx; catTrk.innerHTML = '';
+      function entry(key, label, count, list) {
+        var r = el('div', { cls: 'cat' }, el('span', { cls: 'cnt', text: count != null ? String(count) : '' }), label);
+        r._key = key; r._label = label; r._list = list || null; st.cats.push(r); add(catTrk, r); return r;
+      }
+      var sr = el('div', { cls: 'cat pk-srch' }, inp); sr._key = '__search'; st.cats.push(sr); add(catTrk, sr);
+      var mrow = FOOT.hasKey() ? entry('__match', '⚽ Matchs en direct', '…') : null;
+      var nf = Object.keys(favs).length;
+      if (nf) entry('__fav', '★ Favoris', nf);
+      var known = { __fav: 1, __canal: 1 };
+      FAMS.forEach(function (f) { known['fam:' + f[0]] = 1; });
+      idx.cats.forEach(function (c) { known[c.id] = 1; });
+      if (o.startList && o.startList.length && (!o.startKey || !known[o.startKey])) entry('__cur', 'Liste en cours', o.startList.length, o.startList);
+      if (idx.canal.length) entry('__canal', 'Canal+ Sport', idx.canal.length);
+      FAMS.forEach(function (f) { var n = idx.byFam[f[0]].length; if (n) entry('fam:' + f[0], f[1], n); });
+      add(catTrk, el('div', { cls: 'fam-h', text: 'Catégories du fournisseur' }));
+      idx.cats.forEach(function (c) { entry(c.id, c.name); });
+      // Catégorie de départ : celle de la chaîne regardée, sinon les favoris, sinon la première famille.
+      var want = o.startKey && st.cats.filter(function (r) { return r._key === o.startKey; })[0];
+      if (!want) want = st.cats.filter(function (r) { return r._key === '__cur'; })[0] || st.cats.filter(function (r) { return r._key === '__fav'; })[0] || st.cats[mrow ? 2 : 1];
+      st.ci = Math.max(0, st.cats.indexOf(want));
+      pkPaint(); pkLoad(st.cats[st.ci], true);
+      if (mrow) pkMatches(st, mrow);
+    }).catch(function (e) { if (PK !== st) return; catTrk.innerHTML = ''; add(catTrk, el('p', { cls: 'err', text: e.message })); });
+    inp.oninput = function () { clearTimeout(st.loadT); st.loadT = setTimeout(function () { pkSearch(inp.value); }, 300); };
+    st.catTrk = catTrk; st.catBox = catBox; st.chTrk = chTrk; st.chBox = chBox; st.head = head;
+  }
+  // Chaînes des matchs en cours ou qui commencent dans l'heure, avec le score.
+  function pkMatches(st, row) {
+    FOOT.fixtures(0).then(function (fx) {
+      var cand = fx.filter(function (f) { return FOOT.isLive(f) || (f.kickoff > Date.now() - 3 * 3600000 && f.kickoff - Date.now() < 60 * 60000 && !FOOT.isDone(f)); });
+      return broadcasts(cand).then(function (bm) {
+        var seen = {}, list = [];
+        cand.forEach(function (f) {
+          (bm[f.id] || []).forEach(function (b) {
+            if (seen[b.ch.id]) return; seen[b.ch.id] = 1;
+            var live = FOOT.isLive(f);
+            list.push(Object.assign({}, b.ch, { _sub: f.home.name + (live ? ' ' + scoreTxt(f) + ' ' : ' – ') + f.away.name + '  ·  ' + (live ? (f.elapsed ? f.elapsed + "'" : 'en direct') : hhmm(f.kickoff / 1000)) }));
+          });
+        });
+        return list;
+      });
+    }).catch(function () { return []; }).then(function (list) {
+      if (PK !== st) return;
+      row._list = list; row.firstChild.textContent = String(list.length);
+      if (st.key === '__match') pkShow('__match', list, row._label);
     });
-    o._list = list; o._i = 0; if (list[0]) list[0].classList.add('focus');
-    o.classList.remove('hidden');
+  }
+  function pkLabel(r) { return r._label || ''; }
+  function pkLoad(r, keepCol) {
+    var st = PK; if (!st || !r || r._key === '__search') return;
+    if (st.key === r._key && st.rows.length) return;
+    st.key = r._key;
+    st.cats.forEach(function (c) { c.classList.toggle('on', c === r); });
+    var idx = st.idx, key = r._key;
+    if (key === '__match') { if (r._list) pkShow(key, r._list, pkLabel(r)); else pkShow(key, null, pkLabel(r)); return; }
+    var l = r._list || (key === '__fav' ? sorted(favs).map(function (x) { return idx.byId[x.id] || x; }).filter(function (x) { return x && x.id; }) : famList(idx, key));
+    if (l) { pkShow(key, l, pkLabel(r)); return; }
+    pkShow(key, null, pkLabel(r));
+    items('live', key).then(function (raw) {
+      return raw.map(function (c) { return idx.byId[c.id] || c; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
+    }).then(function (list) { if (PK === st && st.key === key) { r._list = list; pkShow(key, list, pkLabel(r)); } },
+      function (e) { if (PK === st && st.key === key) { st.chTrk.innerHTML = ''; add(st.chTrk, el('p', { cls: 'err', text: e.message })); } });
+  }
+  function pkSearch(q) {
+    var st = PK; if (!st || !st.idx) return;
+    var n = nrm(q).replace(/[^a-z0-9+]+/g, ' ').trim();
+    st.key = '__search';
+    st.cats.forEach(function (c) { c.classList.toggle('on', c._key === '__search'); });
+    if (n.length < 2) { pkShow('__search', [], 'Recherche', 'Tapez au moins 2 lettres du nom de la chaîne.'); return; }
+    var words = n.split(' ');
+    function hay(c) { return nrm((c.display || '') + ' ' + c.name + ' ' + (c.variantNames || []).join(' ')).replace(/[^a-z0-9+]+/g, ' '); }
+    var hits = st.idx.all.filter(function (c) { var h = hay(c); return words.every(function (w) { return h.indexOf(w) >= 0; }); });
+    hits.sort(function (a, b) { var sa = nrm(a.display || a.name).indexOf(words[0]) === 0 ? 0 : 1, sb = nrm(b.display || b.name).indexOf(words[0]) === 0 ? 0 : 1; return sa - sb; });
+    pkShow('__search', hits.slice(0, 300), 'Recherche « ' + q.trim() + ' »', 'Aucune chaîne ne correspond.');
+  }
+  function pkShow(key, list, label, empty) {
+    var st = PK; if (!st || st.key !== key) return;
+    var o = st.o, keep = st.col === 1 && st.rows[st.hi] ? st.rows[st.hi]._ch.id : null;
+    st.chTrk.innerHTML = ''; st.rows = []; st.hi = 0; st.chTrk._y = 0; st.chTrk.style.transform = '';
+    st.head.textContent = label + (list ? '  ·  ' + list.length : '');
+    if (!list) { add(st.chTrk, el('div', { cls: 'loading', text: 'Chargement…' })); return; }
+    list.slice(0, 900).forEach(function (ch, i) {
+      var isOther = o.other && (ch.id === o.other.id), isCur = o.current && ch.id === o.current.id;
+      var r = el('div', { cls: 'ch' + (isOther ? ' dim' : '') }, el('div', { cls: 'num', text: String(i + 1) }), el('div', { cls: 'logo', bg: ch.image }),
+        el('div', { style: 'min-width:0;flex:1' }, el('div', { cls: 'cn', text: ch.display || ch.name }), el('div', { cls: 'cnow', text: ch._sub || '' })),
+        isOther ? el('span', { cls: 'pk-tag', text: 'Autre écran' }) : isCur ? el('span', { cls: 'pk-tag', text: 'À l\'écran' }) : (favs[ch.id] ? el('div', { cls: 'star', text: '★' }) : null));
+      r._ch = ch; r._fixed = !!ch._sub; st.rows.push(r); add(st.chTrk, r);
+    });
+    st.list = list;
+    if (!list.length) add(st.chTrk, el('p', { cls: 'empty', text: empty || (key === '__match' ? 'Aucun match en cours ou dans l\'heure sur vos chaînes.' : 'Aucune chaîne ici.') }));
+    if (keep) { var k = st.rows.map(function (r) { return r._ch.id; }).indexOf(keep); if (k >= 0) st.hi = k; }
+    if (st.col === 1 && !st.rows.length) st.col = 0;
+    pkPaint();
+  }
+  // Garde l'élément choisi visible : la piste glisse (carte graphique) quand la sélection approche d'un bord.
+  function pkReveal(box, trk, e) {
+    if (!e) return;
+    var H = box.clientHeight, top = e.offsetTop, h = e.offsetHeight, y = trk._y || 0, m = Math.min(150, H / 4);
+    if (top - y < m) y = top - m; else if (top + h - y > H - m) y = top + h - H + m;
+    y = Math.max(0, Math.min(y, trk.scrollHeight - H));
+    if (y !== trk._y) { trk._y = y; trk.style.transform = 'translate3d(0,' + (-y) + 'px,0)'; }
+  }
+  function pkPaint() {
+    var st = PK; if (!st) return;
+    st.root.classList.toggle('col1', st.col === 1);
+    st.cats.forEach(function (c, i) { c.classList.toggle('focus', st.col === 0 && i === st.ci); });
+    st.rows.forEach(function (r, i) { r.classList.toggle('focus', st.col === 1 && i === st.hi); });
+    pkReveal(st.catBox, st.catTrk, st.cats[st.ci]);
+    pkReveal(st.chBox, st.chTrk, st.rows[st.hi]);
+    // Programme en cours des chaînes proches de la sélection (une à la fois, une fois la sélection posée).
+    clearTimeout(st.nowT);
+    if (st.col !== 1) return;
+    var gen = ++st.gen;
+    st.nowT = setTimeout(function () {
+      var q = st.rows.slice(Math.max(0, st.hi - 3), st.hi + 9).filter(function (r) { return !r._now && !r._fixed; });
+      (function next() {
+        if (PK !== st || gen !== st.gen || !q.length) return;
+        var r = q.shift(); r._now = 1;
+        epgNow(r._ch.id).then(function (l) { var t = Date.now() / 1000, n = l.filter(function (x) { return x.s <= t && x.e > t; })[0]; r.querySelector('.cnow').textContent = n ? n.t : ''; next(); });
+      })();
+    }, 500);
+  }
+  function pkClose(cancel) {
+    var st = PK; if (!st) return;
+    PK = null; clearTimeout(st.loadT); clearTimeout(st.nowT);
+    try { st.inp.blur(); } catch (e) { }
+    st.root.classList.add('hidden'); st.root.innerHTML = ''; document.body.classList.remove('pk');
+    if (cancel && st.o.onClose) st.o.onClose();
+  }
+  function pickKey(ev) {
+    var st = PK, k = ev.keyCode;
+    if (document.activeElement === st.inp) {
+      // Clavier de la TV : Terminé / OK → résultats ; Annuler / Retour → fermer le clavier.
+      if (k === K.DONE || k === K.ENTER || k === K.CANCEL || k === K.BACK || k === K.UP || k === K.DOWN) {
+        ev.preventDefault(); st.inp.blur();
+        if (k !== K.CANCEL && k !== K.BACK) { clearTimeout(st.loadT); pkSearch(st.inp.value); if (st.rows.length && k !== K.UP) { st.col = 1; st.hi = 0; pkPaint(); } }
+      }
+      return;
+    }
+    ev.preventDefault();
+    if (k === K.BACK || k === K.ESC || k === K.BKSP) { if (st.col === 1) { st.col = 0; pkPaint(); } else pkClose(true); return; }
+    if (!st.cats.length) return;
+    if (st.col === 0) {
+      if (k === K.UP || k === K.DOWN) {
+        st.ci = Math.max(0, Math.min(st.cats.length - 1, st.ci + (k === K.UP ? -1 : 1))); pkPaint();
+        var r = st.cats[st.ci]; clearTimeout(st.loadT);
+        if (r._key !== '__search') st.loadT = setTimeout(function () { if (PK === st) pkLoad(r); }, 350);
+      } else if (k === K.ENTER || k === K.RIGHT) {
+        var c = st.cats[st.ci];
+        if (c._key === '__search') { if (k === K.ENTER) { st.inp.focus(); return; } if (st.key !== '__search') return; }
+        else { clearTimeout(st.loadT); pkLoad(c); }
+        if (st.rows.length) { st.col = 1; pkPaint(); }
+      }
+      return;
+    }
+    if (k === K.LEFT) { st.col = 0; pkPaint(); return; }
+    if (k === K.UP || k === K.DOWN || k === K.CHUP || k === K.CHDOWN) {
+      var step = k === K.UP ? -1 : k === K.DOWN ? 1 : k === K.CHUP ? -8 : 8;
+      st.hi = Math.max(0, Math.min(st.rows.length - 1, st.hi + step)); pkPaint(); return;
+    }
+    if (k === K.ENTER) {
+      var row = st.rows[st.hi]; if (!row) return;
+      var ch = row._ch, o = st.o;
+      if (o.other && ch.id === o.other.id) { toast('Cette chaîne est déjà sur l\'autre écran.'); return; }
+      if (o.current && ch.id === o.current.id) { pkClose(true); return; }
+      var list = (st.list || []).filter(function (x) { return x && x.id; }), key = st.key;
+      pkClose(false);
+      function idxCh(c) { return c && c._sub && st.idx.byId[c.id] ? st.idx.byId[c.id] : c; }
+      o.onPick(idxCh(ch), list.map(idxCh), key === '__search' || key === '__match' || key === '__cur' ? null : key);
+    }
   }
   var M = null, mpxT = null, av2 = null;
   // Trois méthodes, dans l'ordre : mosaïque composée par le PC (ADI TV Web, fiable sur toutes les Samsung),
@@ -2930,9 +2963,10 @@
     if (M.mode === 'pc') return [[0, 180, 1280, 720], [1280, 180, 640, 360]];
     return [[40, 190, 1200, 675], [1280, 190, 600, 338]];
   }
-  function startMultiplex(a, b, list) {
-    closePlayerQuiet(); radioStop();
-    M = { ch: [a, b], active: 0, focus: false, director: true, manualAt: 0, list: list, fx: [null, null], totals: [null, null], flash: [null, null], modes: mpxModes(), mi: 0 };
+  function startMultiplex(a, b, listA, listB, keyA, keyB) {
+    closePlayerQuiet();
+    M = { ch: [a, b], active: 0, focus: false, director: true, manualAt: 0, lists: [listA || [], listB || listA || []], keys: [keyA || null, keyB || null],
+      fx: [null, null], totals: [null, null], flash: [null, null], modes: mpxModes(), mi: 0, zapT: null };
     M.mode = M.modes[0];
     document.body.classList.add('playing', 'mpx'); document.documentElement.classList.add('playing');
     mpxOpen();
@@ -2966,8 +3000,8 @@
       box.appendChild(sc);
     }
     var modeTxt = { pc: 'image composée par le PC', dual: '2e lecteur de la TV', score: 'score seul' }[M.mode];
-    add(box, el('div', { cls: 'mhint', text: M.focus ? 'OK : revenir aux 2 écrans  ·  Retour : quitter le Multiplex' :
-      '◀ ▶  changer d\'écran (son)   ·   OK  plein écran   ·   ▼  réalisateur : ' + (M.director ? 'activé' : 'désactivé') + '   ·   ▲  méthode : ' + modeTxt + '   ·   Retour  quitter' }));
+    add(box, el('div', { cls: 'mhint', text: M.focus ? '▲ ▼  zapper   ·   OK  revenir aux 2 écrans   ·   Retour  quitter le Multiplex' :
+      '◀ ▶  écran avec le son   ·   ▲ ▼  zapper sur cet écran   ·   OK  changer de chaîne, plein écran…   ·   Retour  quitter' }));
   }
   function mpxOpen() {
     var r = rects(), act = M.ch[M.active], other = M.ch[1 - M.active], mine = M;
@@ -3030,17 +3064,69 @@
   }
   function mpxKey(k) {
     if (k === K.BACK || k === K.ESC || k === K.BKSP || k === K.STOP) {
-      var ch = M.ch[M.active], list = M.list;
-      clearTimeout(mpxT); v2stop(); engine.close(); M = null;
+      var ch = M.ch[M.active], list = M.lists[M.active], key = M.keys[M.active];
+      clearTimeout(mpxT); clearTimeout(M.zapT); v2stop(); engine.close(); M = null;
       $('#mpx').classList.add('hidden'); $('#mpx').innerHTML = ''; document.body.classList.remove('mpx');
-      playLive(ch, list, null);
+      playLive(ch, list && list.length ? list : [ch], key);
       return;
     }
-    if (k === K.LEFT || k === K.RIGHT) { M.active = 1 - M.active; M.manualAt = Date.now(); mpxOpen(); }
-    else if (k === K.ENTER) { M.focus = !M.focus; mpxOpen(); }
-    else if (k === K.UP) { M.mi = (M.mi + 1) % M.modes.length; M.mode = M.modes[M.mi]; mpxOpen(); toast('Multiplex : ' + { pc: 'image composée par le PC', dual: '2e lecteur de la TV', score: 'score seul' }[M.mode]); }
-    else if (k === K.DOWN) { M.director = !M.director; mpxDraw(); toast('Réalisateur ' + (M.director ? 'activé : bascule automatique sur les buts' : 'désactivé')); }
+    if (k === K.LEFT || k === K.RIGHT) { if (M.focus) return; M.active = 1 - M.active; M.manualAt = Date.now(); mpxOpen(); }
+    else if (k === K.ENTER) { if (M.focus) { M.focus = false; mpxOpen(); } else mpxMenu(); }
+    else if (k === K.INFO) mpxMenu();
+    else if (k === K.UP || k === K.CHUP) mpxZap(-1);
+    else if (k === K.DOWN || k === K.CHDOWN) mpxZap(1);
   }
+  function chName(c) { return c ? (c.display || c.name) : ''; }
+  // Zapping sur l'écran qui a le son, dans la liste d'où vient sa chaîne ; la vidéo change quand on s'arrête.
+  function mpxZap(d) {
+    var i = M.active, list = M.lists[i] || [], other = M.ch[1 - i];
+    if (list.length < 2) { toast('Pour changer de chaîne : OK, puis « Changer… »'); return; }
+    var pos = list.map(function (x) { return x.id; }).indexOf(M.ch[i].id), n = list.length, nx;
+    for (var t = 1; t <= n; t++) { nx = list[((pos < 0 ? (d > 0 ? -1 : 0) : pos) + d * t + n * 2) % n]; if (nx && nx.id !== other.id) break; }
+    if (!nx || nx.id === M.ch[i].id) return;
+    M.ch[i] = nx; M.fx[i] = null; M.totals[i] = null; M.flash[i] = null; M.manualAt = Date.now();
+    mpxDraw(); toast(chName(nx), 1500);
+    var mine = M; clearTimeout(M.zapT);
+    M.zapT = setTimeout(function () { if (M === mine) { mpxOpen(); mpxDirector(); } }, 800);
+  }
+  function mpxSet(i, ch, list, key) {
+    if (!M) return;
+    M.ch[i] = ch; M.lists[i] = list && list.length ? list : [ch]; M.keys[i] = key || null;
+    M.fx[i] = null; M.totals[i] = null; M.flash[i] = null; M.manualAt = Date.now();
+    clearTimeout(M.zapT); mpxOpen(); mpxDirector();
+  }
+  function mpxPick(i) {
+    var mine = M;
+    chanPicker({ title: i === M.active ? 'Changer la chaîne de l\'écran avec le son' : 'Changer l\'autre chaîne',
+      sub: 'À la place de « ' + chName(M.ch[i]) + ' ». L\'autre écran garde « ' + chName(M.ch[1 - i]) + ' ».',
+      current: M.ch[i], other: M.ch[1 - i], startKey: M.keys[i], startList: M.lists[i],
+      onPick: function (ch, list, key) { if (M === mine) mpxSet(i, ch, list, key); } });
+  }
+  // Menu du Multiplex (OK) : changer l'une ou l'autre chaîne, son, plein écran, réalisateur, méthode, quitter.
+  function mpxMenu() {
+    var o = $('#opts'), list = [], a = M.ch[M.active], b = M.ch[1 - M.active];
+    o.innerHTML = '';
+    function opt(label, fn, on) { var e = el('div', { cls: 'opt' + (on ? ' on' : ''), text: label }); e._ok = fn; list.push(e); add(o, e); return e; }
+    add(o, el('h2', { text: 'Multiplex' }));
+    add(o, el('div', { cls: 'oh', text: 'Chaînes' }));
+    opt('Changer « ' + chName(a) + ' »', function () { closeOpts(); mpxPick(M.active); });
+    opt('Changer « ' + chName(b) + ' »', function () { closeOpts(); mpxPick(1 - M.active); });
+    opt('Mettre le son sur « ' + chName(b) + ' »', function () { closeOpts(); M.active = 1 - M.active; M.manualAt = Date.now(); mpxOpen(); });
+    opt('Plein écran sur « ' + chName(a) + ' »', function () { closeOpts(); M.focus = true; M.manualAt = Date.now(); mpxOpen(); });
+    add(o, el('div', { cls: 'oh', text: 'Réalisateur (FootAdi)' }));
+    opt('Basculer sur l\'écran où il y a un but', function () { M.director = !M.director; closeOpts(); mpxDraw(); toast('Réalisateur ' + (M.director ? 'activé' : 'désactivé')); }, M.director);
+    if (M.modes.length > 1) {
+      add(o, el('div', { cls: 'oh', text: 'Méthode' }));
+      var MT = { pc: 'Image composée par le PC', dual: '2e lecteur de la TV', score: 'Score seul (une image)' };
+      M.modes.forEach(function (m, mi) { opt(MT[m], function () { closeOpts(); if (M.mode !== m) { M.mi = mi; M.mode = m; mpxOpen(); } }, m === M.mode); });
+    }
+    add(o, el('div', { cls: 'oh', text: ' ' }));
+    opt('Quitter le Multiplex', function () { closeOpts(); mpxKey(K.BACK); });
+    o.classList.remove('hidden');
+    o._list = list; o._i = 0; list[0].classList.add('focus'); o.scrollTop = 0;
+    document.body.classList.add('mmenu'); // le petit écran, sous le menu, est masqué le temps du menu
+  }
+
 
 
   // ---------------- profils ----------------
@@ -3075,7 +3161,7 @@
       add(box, el('div', { style: 'margin-bottom:12px' }, inp, p0.id === 'main' ? el('span', { cls: 'muted', text: 'profil principal' }) :
         el('div', { cls: 'btn f', text: 'Supprimer', ok: function () {
           profiles = profiles.filter(function (x) { return x.id !== p0.id; }); save('profiles', profiles);
-          ['progress', 'watchlist', 'favorites', 'lastLive', 'trakt', 'traktSync', 'traktQueue', 'radioFavs', 'radioRecent'].forEach(function (k) { try { localStorage.removeItem('aditv.' + k + '~' + p0.id); } catch (e) { } });
+          ['progress', 'watchlist', 'favorites', 'lastLive', 'trakt', 'traktSync', 'traktQueue'].forEach(function (k) { try { localStorage.removeItem('aditv.' + k + '~' + p0.id); } catch (e) { } });
           if (activeProfile === p0.id) { activeProfile = 'main'; save('activeProfile', 'main'); loadProfileData(); drawAvatar(); }
           render(true);
         } })));
@@ -3140,7 +3226,7 @@
     }
     next();
     wx().then(function (v) { var e = sv.querySelector('.sv-wx'); e.innerHTML = ''; if (v && saverOn) add(e, [el('b', { text: v.ic + '  ' + v.t + '°' }), v.city + ' · ' + v.lab + ' · ' + v.min + '° / ' + v.max + '°']); });
-    var m = sv.querySelector('.sv-match'); m.textContent = RA.st && RA.state === 'on' ? '♪  ' + RA.st.name : '';
+    var m = sv.querySelector('.sv-match'); m.textContent = '';
     if (FOOT.hasKey()) FOOT.fixtures(0).then(function (fx) {
       var f = fx.filter(function (x) { return FOOT.followed(x) && !FOOT.isDone(x) && (FOOT.isLive(x) || x.kickoff > Date.now()); }).sort(function (a, b) { return a.kickoff - b.kickoff; })[0];
       if (f && saverOn) m.textContent = (FOOT.isLive(f) ? '● EN DIRECT  ' + f.home.name + ' ' + scoreTxt(f) + ' ' + f.away.name : '⚽  ' + f.home.name + ' – ' + f.away.name + '  ·  ' + hhmm(f.kickoff / 1000));
@@ -3179,7 +3265,6 @@
   setInterval(function () {
     var h = load('stillHours', 3);
     if (!stillOn && h > 0 && (P || M) && Date.now() - lastInput > h * 3600000) stillThere();
-    if (h > 0 && RA.st && !P && !M && Date.now() - lastInput > h * 3600000) { radioStop(); toast('Radio arrêtée après ' + h + ' h sans télécommande.', 8000); }
   }, 30000);
 
   // ---------------- santé de l'abonnement ----------------
@@ -3251,6 +3336,7 @@
     if (bannerOk && k === K.ENTER && !$('#banner').classList.contains('hidden')) { ev.preventDefault(); var fn = bannerOk; bannerOk = null; $('#banner').classList.add('hidden'); if (P) closePlayerQuiet(); fn(); return; }
     if (!$('#yt').classList.contains('hidden')) { if (k === K.BACK || k === K.ESC || k === K.BKSP) { ev.preventDefault(); closeTrailer(); } return; }
     if (modal) { ev.preventDefault(); modalKey(k); return; }
+    if (PK) { pickKey(ev); return; }
     if (M) { ev.preventDefault(); if (!$('#opts').classList.contains('hidden')) optsKey(k); else mpxKey(k); return; }
     if (P) { ev.preventDefault(); playerKey(k); return; }
     var ae = document.activeElement;
@@ -3263,7 +3349,6 @@
       }
       return;
     }
-    if (RA.st && (k === K.STOP || k === K.PAUSE || k === K.PLAYPAUSE)) { ev.preventDefault(); radioStop(); toast('Radio arrêtée'); return; }
     if (k === K.LEFT || k === K.RIGHT || k === K.UP || k === K.DOWN) {
       // Touche maintenue sur une TV qui ne suit pas : les répétitions arrivées en retard sont sautées,
       // la sélection s'arrête dès qu'on relâche (au lieu de continuer sur sa lancée).
@@ -3284,7 +3369,6 @@
   document.addEventListener('visibilitychange', function () {
     // Appli en arrière-plan : la saisie depuis le téléphone est fermée (un nouveau QR code se demande au retour).
     if (document.hidden && phoneActive) phoneActive.stop('Saisie fermée pendant que l\'appli était en arrière-plan.');
-    if (document.hidden) radioStop();
     if (document.hidden && P) {
       var was = P; saveNow(); engine.close();
       document.addEventListener('visibilitychange', function again() {

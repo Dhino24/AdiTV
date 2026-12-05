@@ -46,7 +46,7 @@ extérieur.
 - Les valeurs saisies ne sont enregistrées dans aucun journal.
 - La page est en HTTP simple sur le Wi-Fi de la maison : à utiliser chez vous, pas sur un Wi-Fi public.
 
-## Notes, Trakt et Radios — version 2.2.0
+## Notes et Trakt — version 2.2.0
 
 ### Notes IMDb, Rotten Tomatoes et Metacritic (OMDb)
 
@@ -90,27 +90,34 @@ Votre mot de passe Trakt n'est jamais saisi sur la TV. « Déconnecter ce profil
 la TV. Les comptes Trakt gratuits ont des limites (taille des listes). Si vous les atteignez, ADI TV affiche
 « limite du compte gratuit atteinte ».
 
-### Radios
+## Multiplex : choisir ses chaînes — version 2.3.0
 
-Une nouvelle icône **Radios** dans le menu du haut, entre En direct et FootAdi. L'écran a trois panneaux, comme En
-direct.
-- **Catégories** :
-  - **Mes radios** ;
-  - **Écoutées récemment** ;
-  - France, Sénégal, Afrique francophone (12 pays), Belgique, Suisse, Canada ;
-  - **Top mondial** ;
-  - **Rechercher une radio** (par son nom).
-- **OK sur une radio : elle démarre. OK encore : elle s'arrête.** L'aperçu montre le logo, le format et le débit, avec
-  *Écouter / Arrêter* et *Ajouter à Mes radios*.
-- **La radio continue pendant que vous naviguez dans ADI TV** : l'icône Radios du menu devient un petit égaliseur
-  animé. L'écran de veille affiche la radio en cours.
-- **La radio s'arrête** :
-  - quand une vidéo démarre (film, série, chaîne) ;
-  - avec la touche Stop ou Pause de la télécommande ;
-  - quand ADI TV passe en arrière-plan ;
-  - après le délai « Toujours là ? » sans toucher la télécommande.
-- L'annuaire est **Radio Browser** (radio-browser.info) : libre et gratuit, sans compte ni clé. Le son vient
-  directement de chaque radio. Une radio qui ne répond pas affiche un message ; essayez-en une autre.
+Les radios de la 2.2.0 sont retirées : le menu du haut revient à 8 icônes.
+
+**Lancer le Multiplex** : sur une chaîne en direct, OK → Options → *Multiplex : 2 chaînes à l'écran*. Un grand écran de
+choix s'ouvre par-dessus l'image :
+- **à gauche, les catégories**, comme dans En direct :
+  - *Rechercher une chaîne* : OK ouvre le clavier de la TV, puis tapez quelques lettres (« rmc », « bein 2 »…) ;
+  - **⚽ Matchs en direct** (si FootAdi est configuré) : les chaînes des matchs en cours ou qui commencent dans
+    l'heure, avec le score ;
+  - Favoris, Canal+ Sport, les familles (Sport France, Info France…), puis toutes les catégories du fournisseur ;
+- **à droite, toutes les chaînes** de la catégorie, sans limite. La liste défile quand vous descendez ; CH+ / CH−
+  avance de 8 chaînes d'un coup ;
+- la chaîne déjà à l'écran est marquée *Autre écran* et ne peut pas être choisie deux fois.
+
+**Pendant le Multiplex** :
+
+| Touche | Effet |
+|---|---|
+| ◀ ▶ | passe le son (et le grand écran) sur l'autre chaîne |
+| ▲ ▼ ou CH+ / CH− | zappe sur l'écran qui a le son, dans sa catégorie |
+| OK | menu : *Changer « chaîne 1 »*, *Changer « chaîne 2 »*, *Mettre le son sur…*, *Plein écran*, réalisateur FootAdi, méthode d'affichage, *Quitter* |
+| Retour | quitte le Multiplex ; la chaîne qui avait le son continue |
+
+En plein écran (choisi dans le menu, ou par le réalisateur sur un but), OK revient aux deux écrans.
+
+**Défilement** : le panneau d'options du lecteur (langues, sous-titres, minuterie, chaîne…) défile maintenant quand il
+est plus haut que l'écran. Avant, les dernières lignes, dont *Multiplex*, pouvaient rester cachées en bas.
 
 ## Règle d'affichage
 
@@ -200,11 +207,10 @@ Ces choix sont faits pour garder la fluidité et la lisibilité :
   - Si le QR code n'apparaît pas, la TV affiche « La saisie depuis le téléphone n'a pas pu démarrer sur cette TV ».
   - Si le téléphone n'arrive pas à ouvrir la page, vérifiez qu'il est sur le même Wi-Fi que la TV (pas en 4G/5G).
   - Dans ces deux cas, la saisie à la télécommande fonctionne comme avant. Merci de signaler ce que vous voyez.
-- **Notes OMDb, Trakt et Radios (2.2.0)** : testés avec des copies simulées des services OMDb, Trakt et Radio Browser
-  (l'environnement de développement ne peut pas les joindre), **pas encore avec les vrais services ni sur la
-  QE55Q65R**.
-  - Radios : sur la TV, le son passe par le lecteur natif Samsung. Les radios en MP3 et AAC devraient fonctionner ;
-    quelques flux exotiques peuvent refuser de démarrer.
-  - Merci de signaler une radio muette, une note absente ou un souci de connexion Trakt.
+- **Multiplex 2.3.0** : choix, recherche, zapping et menu testés dans le navigateur avec 126 chaînes simulées ; la
+  méthode « image composée par le PC » testée avec ADI TV Web. Pas encore essayé sur la QE55Q65R.
+- **Notes OMDb et Trakt (2.2.0)** : testés avec des copies simulées des services OMDb et Trakt (l'environnement de
+  développement ne peut pas les joindre), **pas encore avec les vrais services ni sur la QE55Q65R**. Merci de signaler
+  une note absente ou un souci de connexion Trakt.
 - Fire TV et ADI TV Web restent en V1 pour l'instant. Une fois la V2 validée sur la Samsung, les mêmes changements
   pourront y être portés.

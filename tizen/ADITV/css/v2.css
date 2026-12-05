@@ -308,27 +308,26 @@ html.ultra .hi-body.swap { animation-duration: 0.5s; }
 .tk-code { font-size: 64px; font-weight: 800; letter-spacing: 10px; color: var(--ac); margin: 4px 0 18px 34px; }
 .mylist .lsync { margin-top: 34px; font-size: 22px; }
 
-/* ---------- Radios ---------- */
-/* Radio en cours : égaliseur à la place de l'icône « Radios » du menu. */
-#nav .nv .ic .eq { display: none; }
-#nav .nv.onair .ic svg { display: none; }
-#nav .nv.onair .ic .eq { display: inline-flex; width: 28px; height: 24px; margin: 3px 0 0 1px; }
-#nav .nv.onair .eq i { width: 6px; margin-right: 4px; }
-#nav .nv.onair .lb { color: var(--ac); }
-.eq { flex: none; display: inline-flex; align-items: flex-end; width: 22px; height: 20px; margin-right: 12px; }
-.eq i { display: block; width: 4px; height: 100%; margin-right: 3px; border-radius: 2px; background: var(--ac); transform-origin: 50% 100%; animation: eqb 0.9s ease-in-out infinite; }
-.eq i:nth-child(2) { animation-delay: -0.3s; } .eq i:nth-child(3) { animation-delay: -0.6s; margin-right: 0; }
-.eq.wait i { animation: none; transform: scaleY(0.3); opacity: 0.6; }
-html.noanim .eq i { animation: none; transform: scaleY(0.7); }
-@keyframes eqb { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
-.live.radio .ch .eq { margin: 0 6px 0 auto; }
-.live.radio .ch.playing .cn { color: var(--ac); }
-.live.radio .logo, .rprev .rlogo { background-size: contain; background-position: center; background-repeat: no-repeat; background-color: rgba(255,255,255,0.06);
-  display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--tx2); }
-.live.radio .logo { font-size: 26px; }
-.rprev .rlogo { font-size: 96px; }
-.rprev .tag.onair { background: var(--ac); color: #06231F; }
-.rprev .now { -webkit-line-clamp: 2; }
-.live.radio .rsearch { width: 100%; margin-bottom: 14px; }
-.rnote { margin: 18px 0 0; font-size: 20px; }
-.live.radio .ch.playing.focus .cn { color: #0B6E63; }
+/* ---------- Multiplex : choix d'une chaîne (catégories, recherche, matchs en direct) ---------- */
+#mpick { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 35; box-sizing: border-box; padding: 54px 90px 0;
+  background: rgba(8,13,22,0.97); color: var(--tx); }
+body.pk #zap, body.pk #osd { display: none !important; } body.pk #mpx, body.mmenu #mpx .win:not(.act) { visibility: hidden; } /* bandeau de zapping et commandes cachés pendant le choix */
+#mpick .pk-k { color: var(--ac); font-size: 20px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; }
+#mpick h2 { font-size: 44px; margin: 6px 0 6px; }
+#mpick .pk-sub { color: var(--tx2); font-size: 23px; margin-bottom: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#mpick .pk-cols { display: flex; height: 770px; }
+#mpick .pk-left { width: 460px; flex: none; margin-right: 44px; display: flex; flex-direction: column; }
+#mpick .pk-right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#mpick .pk-cats, #mpick .pk-chs { flex: 1; overflow: hidden; width: auto; margin: 0; }
+#mpick .pk-trk { position: relative; transition: transform 0.16s ease-out; will-change: transform; }
+html.noanim #mpick .pk-trk { transition: none; }
+#mpick .cat { margin-bottom: 4px; }
+#mpick .pk-srch { padding: 8px 14px; }
+#mpick .pk-inp { width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.06); border: 0; border-radius: 10px; color: inherit; font: inherit; padding: 8px 12px; outline: none; }
+#mpick .pk-srch.focus .pk-inp { background: rgba(8,13,22,0.08); }
+#mpick .pk-srch.on .pk-inp { box-shadow: inset 0 0 0 2px var(--ac); }
+#mpick .ch { margin-bottom: 4px; }
+#mpick .ch.dim { opacity: 0.5; }
+#mpick .pk-tag { flex: none; margin-left: 16px; font-size: 18px; font-weight: 700; padding: 4px 12px; border-radius: 16px; background: rgba(45,212,191,0.15); color: var(--ac); }
+#mpick .ch.focus .pk-tag { background: rgba(11,110,99,0.15); color: #0B6E63; }
+#mpick .pk-hint { position: absolute; left: 90px; right: 90px; bottom: 30px; text-align: center; color: var(--tx2); font-size: 21px; }
