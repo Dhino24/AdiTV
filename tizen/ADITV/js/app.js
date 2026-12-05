@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '2.3.0';
+  var VERSION = '2.3.1';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -1117,8 +1117,8 @@
       fields: [{ name: 'value', label: 'Clé API-Football', placeholder: 'Coller ici', secret: true }] },
     omdbKey: { title: 'Clé OMDb', intro: 'Collez la clé reçue par e-mail d\'omdbapi.com (après avoir cliqué sur le lien d\'activation).',
       fields: [{ name: 'value', label: 'Clé OMDb', placeholder: 'Coller ici', secret: true }] },
-    traktApp: { title: 'Application Trakt', intro: 'Sur trakt.tv/oauth/applications, ouvrez votre application « ADI TV » et copiez ses deux clés.',
-      fields: [{ name: 'clientid', label: 'Client ID', placeholder: 'Coller ici' }, { name: 'secret', label: 'Client Secret', placeholder: 'Coller ici', secret: true }] },
+    traktApp: { title: 'Application Trakt', intro: 'Sur developer.trakt.tv/apps, ouvrez votre application « ADI TV » et copiez son Client ID.',
+      fields: [{ name: 'clientid', label: 'Client ID', placeholder: 'Coller ici' }] },
     fdKey: { title: 'Clé football-data.org', intro: 'Collez la clé reçue par e-mail après l\'inscription gratuite sur football-data.org (« API Token »).',
       fields: [{ name: 'value', label: 'Clé football-data.org', placeholder: 'Coller ici', secret: true }] }
   };
@@ -2207,19 +2207,18 @@
   function traktPanel() {
     var a = TRAKT.app() || {}, prof = profiles.filter(function (x) { return x.id === activeProfile; })[0] || profiles[0];
     var id = el('input', { cls: 'inp f', type: 'text', placeholder: 'Client ID de votre application Trakt', value: a.id || '', 'data-k': 'tkid' });
-    var sec = el('input', { cls: 'inp f', type: 'password', placeholder: 'Client Secret', value: a.secret || '', 'data-k': 'tksecret', style: 'margin-top:14px' });
-    id._ok = function () { id.focus(); }; sec._ok = function () { sec.focus(); };
+    id._ok = function () { id.focus(); };
     var appMsg = el('p', { cls: a.id ? 'ok' : 'muted', text: a.id ? 'Application Trakt enregistrée.' : 'Pas encore d\'application Trakt.' });
     var saveBtn = el('div', { cls: 'btn f', 'data-k': 'tksave', text: 'Enregistrer', ok: function () {
-      var v1 = id.value.trim(), v2 = sec.value.trim();
-      if (!v1 && !v2) { TRAKT.disconnect(); save('traktApp', null); render(); toast('Application Trakt effacée'); return; }
-      if (!/^[A-Za-z0-9_-]{20,128}$/.test(v1) || !/^[A-Za-z0-9_-]{20,128}$/.test(v2)) { appMsg.className = 'err'; appMsg.textContent = 'Collez le Client ID et le Client Secret complets de votre application Trakt (64 caractères chacun).'; return; }
-      var changed = v1 !== a.id || v2 !== a.secret;
-      save('traktApp', { id: v1, secret: v2 });
+      var v1 = id.value.trim();
+      if (!v1) { TRAKT.disconnect(); save('traktApp', null); render(); toast('Application Trakt effacée'); return; }
+      if (!/^[A-Za-z0-9._-]{16,200}$/.test(v1)) { appMsg.className = 'err'; appMsg.textContent = 'Collez le Client ID complet de votre application Trakt (sans espace).'; return; }
+      var changed = v1 !== a.id;
+      save('traktApp', { id: v1 }); // un ancien Client Secret enregistré est effacé : Trakt ne l'utilise plus
       if (changed) TRAKT.clearMemo();
       toast('Application Trakt enregistrée'); render();
     } });
-    var ph2 = phoneBtn('traktApp', function (v) { id.value = (v.clientid || '').trim(); sec.value = (v.secret || '').trim(); setFocus(saveBtn); saveBtn._ok(); });
+    var ph2 = phoneBtn('traktApp', function (v) { id.value = (v.clientid || '').trim(); setFocus(saveBtn); saveBtn._ok(); });
     var acts = [], status;
     if (!TRAKT.hasApp()) status = el('p', { cls: 'muted', text: 'Étape 1 : enregistrez votre application Trakt ci-dessous. Étape 2 : connectez chaque profil.' });
     else if (!TRAKT.connected()) {
@@ -2242,9 +2241,9 @@
     return el('div', { cls: 'panel' }, el('h2', { text: 'Trakt : Ma liste, historique, suggestions', style: 'margin-top:0' }), status,
       acts.length ? el('div', { cls: 'sacts' }, acts) : null,
       el('p', { cls: 'muted', text: 'Une fois connecté : Ma liste (films, séries) suit votre liste de suivi Trakt dans les deux sens, les films et épisodes regardés jusqu\'au bout sont marqués « vus » sur Trakt, et l\'accueil propose « Recommandé pour vous sur Trakt » (titres présents dans votre abonnement). Chaque profil relie son propre compte.' }),
-      el('div', { cls: 'field', text: 'Application Trakt (à créer une seule fois, gratuit)' }), id, sec,
+      el('div', { cls: 'field', text: 'Application Trakt (à créer une seule fois, gratuit)' }), id,
       el('div', { style: 'margin-top:18px' }, saveBtn, ph2), appMsg,
-      el('p', { cls: 'muted', text: 'Sur trakt.tv/oauth/applications : « New application », nom « ADI TV », Redirect URI : urn:ietf:wg:oauth:2.0:oob, puis « Save app ». Copiez le Client ID et le Client Secret (le plus simple : « Depuis mon téléphone »). Ces clés restent sur la TV.' }));
+      el('p', { cls: 'muted', text: 'Sur developer.trakt.tv/apps : reliez une fois votre compte GitHub (exigé par Trakt), puis créez l\'application « ADI TV » (si une Redirect URI est demandée : urn:ietf:wg:oauth:2.0:oob). Copiez son Client ID, le plus simple « Depuis mon téléphone » ; aucun Client Secret n\'est nécessaire. Pour connecter le compte Trakt d\'une autre personne, invitez-la dans l\'application (16 au plus).' }));
   }
 
   function footPanel() {

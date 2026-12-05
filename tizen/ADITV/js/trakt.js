@@ -1,15 +1,16 @@
 /* Trakt pour ADI TV Samsung : connexion par code (sans clavier), liste de suivi, historique, recommandations.
- * L'application Trakt (Client ID + Client Secret) est créée une fois par l'utilisateur sur trakt.tv et saisie sur la TV
- * ou depuis le téléphone ; chaque profil ADI TV relie son propre compte Trakt. Rien n'est envoyé ailleurs qu'à api.trakt.tv. */
+ * L'application Trakt (Client ID seul : Trakt ne délivre plus de Client Secret aux applications) est créée une fois par
+ * l'utilisateur sur developer.trakt.tv/apps et saisie sur la TV ou depuis le téléphone ; chaque profil ADI TV relie son
+ * propre compte Trakt. Connexion (codes, jetons, révocation) sur auth.trakt.tv, données sur api.trakt.tv, rien d'autre. */
 'use strict';
 var TRAKT = (function () {
-  var BASE = 'https://api.trakt.tv';
+  var BASE = 'https://api.trakt.tv', AUTH = 'https://auth.trakt.tv'; // documentation Trakt du 27/11/2026
   // Clés par profil : pkf('trakt') → 'trakt' (profil principal) ou 'trakt~<profil>'.
   var pkf = function (n) { return n; };
   function profileKey() { return pkf('trakt'); }
   function rd(k, d) { try { var v = localStorage.getItem('aditv.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function wr(k, v) { try { if (v == null) localStorage.removeItem('aditv.' + k); else localStorage.setItem('aditv.' + k, JSON.stringify(v)); } catch (e) { } }
-  function app() { var a = rd('traktApp', null); return a && a.id && a.secret ? a : null; }
+  function app() { var a = rd('traktApp', null); return a && a.id ? a : null; }
   function auth() { return rd(profileKey(), null); }
 
   function err(status, j) {
@@ -39,7 +40,7 @@ var TRAKT = (function () {
   }
   function send(job) {
     var x = new XMLHttpRequest(), a = app();
-    x.open(job.method, BASE + job.path, true);
+    x.open(job.method, (job.host || BASE) + job.path, true);
     x.setRequestHeader('Content-Type', 'application/json');
     x.setRequestHeader('trakt-api-version', '2');
     if (a) x.setRequestHeader('trakt-api-key', a.id);
@@ -48,29 +49,36 @@ var TRAKT = (function () {
     x.onload = function () {
       running--; pump();
       var j = null; try { j = x.responseText ? JSON.parse(x.responseText) : null; } catch (e) { }
-      if (x.status >= 200 && x.status < 300) job.res(j); else job.rej(err(x.status, j));
+      if (x.status >= 200 && x.status < 300) job.res(job.paged ? { data: j, pages: parseInt(x.getResponseHeader('X-Pagination-Page-Count'), 10) || 0 } : j);
+      else job.rej(err(x.status, j));
     };
     x.onerror = x.ontimeout = function () { running--; pump(); var e = new Error('Trakt injoignable'); e.status = 0; job.rej(e); };
     x.send(job.body ? JSON.stringify(job.body) : null);
   }
-  function raw(method, path, body, token) {
-    return new Promise(function (res, rej) { queue.push({ method: method, path: path, body: body, token: token, res: res, rej: rej }); pump(); });
+  function raw(method, path, body, token, opt) {
+    opt = opt || {};
+    return new Promise(function (res, rej) { queue.push({ method: method, path: path, body: body, token: token, host: opt.host, paged: opt.paged, res: res, rej: rej }); pump(); });
   }
+  function authPost(path, body) { return raw('POST', path, body, null, { host: AUTH }); }
 
-  // ---------- jetons : renouvelés une heure avant la fin, ou après un refus ----------
+  // ---------- jetons : valables 7 jours, renouvelés la veille de la fin ou après un refus ----------
+  // Un jeton de renouvellement ne sert qu'une fois : le nouveau est enregistré aussitôt, une seule demande à la fois.
   var refreshing = null;
   function refresh() {
     var a = app(), t = auth();
     if (!a || !t || !t.rt) return Promise.reject(err(401));
     if (refreshing) return refreshing;
     var key = profileKey();
-    refreshing = raw('POST', '/oauth/token', { refresh_token: t.rt, client_id: a.id, client_secret: a.secret, redirect_uri: 'urn:ietf:wg:oauth:2.0:oob', grant_type: 'refresh_token' })
+    refreshing = authPost('/oauth/token', { refresh_token: t.rt, client_id: a.id, redirect_uri: 'urn:ietf:wg:oauth:2.0:oob', grant_type: 'refresh_token' })
       .then(function (r) {
-        var n = { at: r.access_token, rt: r.refresh_token || t.rt, exp: ((r.created_at || Date.now() / 1000) + (r.expires_in || 86400)) * 1000, user: t.user, name: t.name };
+        var n = { at: r.access_token, rt: r.refresh_token || t.rt, exp: ((r.created_at || Date.now() / 1000) + (r.expires_in || 604800)) * 1000, user: t.user, name: t.name };
         wr(key, n);
         return n;
       }, function (e) {
-        if (e.status === 400 || e.status === 401) wr(key, null); // renouvellement refusé : profil à reconnecter
+        if (e.status === 400 || e.status === 401) { // renouvellement refusé (ex. « session not found ») : profil à reconnecter
+          wr(key, null);
+          var x = new Error('Connexion Trakt expirée : reconnectez ce profil (Réglages → Trakt)'); x.status = 401; throw x;
+        }
         throw e;
       }).then(function (n) { refreshing = null; return n; }, function (e) { refreshing = null; throw e; });
     return refreshing;
@@ -78,15 +86,15 @@ var TRAKT = (function () {
   function token() {
     var t = auth();
     if (!t || !t.at) return Promise.reject(new Error('Profil non connecté à Trakt'));
-    if (t.exp && t.exp - Date.now() < 3600000) return refresh().then(function (n) { return n.at; });
+    if (t.exp && t.exp - Date.now() < 86400000) return refresh().then(function (n) { return n.at; });
     return Promise.resolve(t.at);
   }
-  function call(method, path, body) {
+  function call(method, path, body, opt) {
     if (!app()) return Promise.reject(new Error('Application Trakt non configurée'));
     return token().then(function (tk) {
-      return raw(method, path, body, tk).catch(function (e) {
+      return raw(method, path, body, tk, opt).catch(function (e) {
         if (e.status !== 401) throw e;
-        return refresh().then(function (n) { return raw(method, path, body, n.at); });
+        return refresh().then(function (n) { return raw(method, path, body, n.at, opt); });
       });
     });
   }
@@ -96,14 +104,14 @@ var TRAKT = (function () {
   function start() {
     var a = app();
     if (!a) return Promise.reject(new Error('Application Trakt non configurée'));
-    return raw('POST', '/oauth/device/code', { client_id: a.id }).then(function (r) {
-      return { device: r.device_code, code: r.user_code, url: r.verification_url || 'https://trakt.tv/activate', expiresIn: r.expires_in || 600, interval: r.interval || 5 };
+    return authPost('/oauth/device/code', { client_id: a.id }).then(function (r) {
+      return { device: r.device_code, code: r.user_code, url: r.verification_url || 'https://auth.trakt.tv/activate', expiresIn: r.expires_in || 600, interval: r.interval || 5 };
     }, function (e) { if (e.status === 403 || e.status === 401) throw new Error('Client ID Trakt refusé : vérifiez l\'application Trakt'); throw e; });
   }
   function poll(device) {
     var a = app(), key = profileKey();
-    return raw('POST', '/oauth/device/token', { code: device, client_id: a.id, client_secret: a.secret }).then(function (r) {
-      var n = { at: r.access_token, rt: r.refresh_token, exp: ((r.created_at || Date.now() / 1000) + (r.expires_in || 86400)) * 1000 };
+    return authPost('/oauth/device/token', { code: device, client_id: a.id }).then(function (r) {
+      var n = { at: r.access_token, rt: r.refresh_token, exp: ((r.created_at || Date.now() / 1000) + (r.expires_in || 604800)) * 1000 };
       wr(key, n);
       return raw('GET', '/users/settings', null, n.at).then(function (s) {
         var u = (s && s.user) || {};
@@ -116,14 +124,14 @@ var TRAKT = (function () {
       if (e.status === 429) return 'slow';
       var m = e.status === 404 ? 'Code inconnu de Trakt' : e.status === 409 ? 'Ce code a déjà été utilisé'
         : e.status === 410 ? 'Code expiré : recommencez' : e.status === 418 ? 'Connexion refusée sur Trakt'
-        : e.status === 401 || e.status === 403 ? 'Client Secret Trakt refusé : vérifiez l\'application Trakt' : e.message;
+        : e.status === 401 || e.status === 403 ? 'Trakt refuse la connexion : vérifiez le Client ID. Un compte Trakt autre que le vôtre doit être invité dans l\'application (developer.trakt.tv/apps).' : e.message;
       var x = new Error(m); x.status = e.status; throw x;
     });
   }
   function disconnect() {
     var a = app(), t = auth(), key = profileKey();
     wr(key, null); wr(pkf('traktSync'), null); wr(pkf('traktQueue'), null);
-    if (a && t && t.at) raw('POST', '/oauth/revoke', { token: t.at, client_id: a.id, client_secret: a.secret }).catch(function () { });
+    if (a && t && t.at) authPost('/oauth/revoke', { token: t.at, client_id: a.id }).catch(function () { });
   }
 
   // ---------- données ----------
@@ -136,7 +144,21 @@ var TRAKT = (function () {
     p.catch(function () { delete mem[full]; });
     return p;
   }
-  function watchlist(type) { return call('GET', '/sync/watchlist/' + type + '?limit=1000').then(function (r) { return Array.isArray(r) ? r : []; }); }
+  // Liste de suivi complète : Trakt la renvoie par pages (sans page demandée, seulement les 10 premiers titres).
+  function watchlist(type) {
+    var all = [], first = 0;
+    function page(p) {
+      return call('GET', '/sync/watchlist/' + type + '/rank/asc?page=' + p + '&limit=250', null, { paged: true }).then(function (r) {
+        var l = Array.isArray(r.data) ? r.data : [];
+        all = all.concat(l);
+        if (p === 1) first = l.length;
+        // Nombre de pages donné par Trakt ; sinon on continue tant que les pages sont pleines.
+        var more = r.pages ? p < r.pages : l.length > 0 && l.length >= first;
+        return more && p < 20 ? page(p + 1) : all;
+      });
+    }
+    return page(1);
+  }
   function recommendations(type) {
     return memo('rec:' + type, 360, function () {
       return call('GET', '/recommendations/' + type + '?limit=40&ignore_collected=true&ignore_watchlisted=true').then(function (r) {

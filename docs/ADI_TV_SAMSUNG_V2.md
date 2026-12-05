@@ -75,20 +75,40 @@ Une fois un profil relié à Trakt :
 
 Mise en place (une seule fois, environ 5 minutes, depuis un ordinateur ou le téléphone) :
 1. Créez un compte gratuit sur trakt.tv.
-2. Créez l'application ADI TV :
-   1. Allez sur trakt.tv/oauth/applications et choisissez « **New application** ».
-   2. Nom : « ADI TV ».
-   3. Redirect URI : `urn:ietf:wg:oauth:2.0:oob`.
-   4. Ne cochez rien d'autre, puis « Save app ».
-3. Dans ADI TV : Réglages → **Trakt** → « Depuis mon téléphone (QR code) ». Collez le **Client ID** et le
-   **Client Secret** de l'application, puis « Envoyer à la TV ».
+2. Créez l'application ADI TV sur le **portail développeurs de Trakt** :
+   1. Allez sur **developer.trakt.tv/apps** (« My Apps ») et connectez-vous avec votre compte Trakt.
+   2. Trakt demande d'abord de **relier un compte GitHub** (une seule fois, obligatoire depuis fin 2026). Un compte
+      GitHub gratuit suffit. Sans cette étape, aucun bouton de création n'apparaît.
+   3. Créez l'application : nom « ADI TV ». Si une Redirect URI est demandée : `urn:ietf:wg:oauth:2.0:oob`.
+   4. L'application reste en mode « Development » : c'est suffisant pour un usage personnel.
+3. Dans ADI TV : Réglages → **Trakt** → « Depuis mon téléphone (QR code) ». Collez le **Client ID** de l'application,
+   puis « Envoyer à la TV ». **Aucun Client Secret n'est demandé** : Trakt ne veut plus qu'il soit stocké sur un
+   appareil.
 4. « **Connecter ce profil à Trakt** ».
-5. La TV affiche un code de 8 caractères et un QR code vers trakt.tv/activate. Sur le téléphone, connectez-vous à
-   Trakt, tapez le code et acceptez. La TV le détecte toute seule en quelques secondes.
+5. La TV affiche un code de 8 caractères et un QR code vers auth.trakt.tv/activate. Sur le téléphone, connectez-vous
+   à Trakt, tapez le code et acceptez. La TV le détecte toute seule en quelques secondes.
+
+**Plusieurs comptes Trakt (un par profil)** : une application « Development » n'accepte que son propriétaire et les
+personnes qu'il invite (16 au plus). Pour relier le compte Trakt d'un proche, invitez son compte dans l'application
+sur developer.trakt.tv/apps avant l'étape 4. Sinon la TV affiche « Trakt refuse la connexion ».
 
 Votre mot de passe Trakt n'est jamais saisi sur la TV. « Déconnecter ce profil » retire l'accès ; Ma liste reste sur
 la TV. Les comptes Trakt gratuits ont des limites (taille des listes). Si vous les atteignez, ADI TV affiche
 « limite du compte gratuit atteinte ».
+
+#### Nouvelle connexion Trakt — version 2.3.1
+
+Trakt a changé sa façon de connecter les applis (obligatoire au **1er février 2027**). ADI TV 2.3.1 suit déjà les
+nouvelles règles :
+- la connexion passe par auth.trakt.tv, les données restent sur api.trakt.tv ;
+- plus de Client Secret (l'ancien, s'il était enregistré, est effacé au prochain enregistrement du Client ID) ;
+- l'accès dure 7 jours et la TV le renouvelle toute seule la veille de la fin ;
+- la liste de suivi Trakt est lue en entier, page par page (Trakt n'en renvoie plus que 10 titres par défaut).
+
+**Si vous utilisiez déjà Trakt en 2.2.0** : les anciennes connexions ne peuvent pas être renouvelées avec le nouveau
+système. Quand l'accès arrive à sa fin, ADI TV affiche « Connexion Trakt expirée : reconnectez ce profil ». Il suffit
+de refaire les étapes 4 et 5. Si votre application avait été créée sur l'ancienne page de Trakt, vérifiez qu'elle
+apparaît bien sur developer.trakt.tv/apps ; sinon recréez-la là et enregistrez son nouveau Client ID.
 
 ## Multiplex : choisir ses chaînes — version 2.3.0
 
@@ -209,8 +229,9 @@ Ces choix sont faits pour garder la fluidité et la lisibilité :
   - Dans ces deux cas, la saisie à la télécommande fonctionne comme avant. Merci de signaler ce que vous voyez.
 - **Multiplex 2.3.0** : choix, recherche, zapping et menu testés dans le navigateur avec 126 chaînes simulées ; la
   méthode « image composée par le PC » testée avec ADI TV Web. Pas encore essayé sur la QE55Q65R.
-- **Notes OMDb et Trakt (2.2.0)** : testés avec des copies simulées des services OMDb et Trakt (l'environnement de
-  développement ne peut pas les joindre), **pas encore avec les vrais services ni sur la QE55Q65R**. Merci de signaler
-  une note absente ou un souci de connexion Trakt.
+- **Notes OMDb et Trakt (2.2.0, connexion Trakt 2.3.1)** : testés avec des copies simulées des services OMDb et
+  Trakt, écrites d'après la documentation officielle de Trakt (l'environnement de développement ne peut pas joindre
+  les vrais services). **Pas encore essayé avec les vrais services ni sur la QE55Q65R**. Merci de signaler une note
+  absente ou un souci de connexion Trakt.
 - Fire TV et ADI TV Web restent en V1 pour l'instant. Une fois la V2 validée sur la Samsung, les mêmes changements
   pourront y être portés.
