@@ -259,6 +259,8 @@
     if (hacts && (dir === 'left' || dir === 'right')) { sibling(dir); return; }
     if (hacts && dir === 'down') { var bk = hacts.parentNode._card; if (bk && bk.isConnected && visible(bk)) { setFocus(bk); return; } }
     var inRows = cur.closest('.home-rows');
+    // V2 Réglages : ▶ depuis une rubrique → son premier réglage.
+    if (dir === 'right' && cur.closest('.snav')) { var s0 = app.querySelector('.spane .panel:not(.hidden) .f'); if (s0 && visible(s0)) setFocus(s0); return; }
     if ((dir === 'left' || dir === 'right') && cur.parentNode && cur.parentNode.classList.contains('row') &&
       (cur.classList.contains('card') || cur.classList.contains('topc') || cur.classList.contains('pc'))) {
       sibling(dir);
@@ -266,6 +268,8 @@
     }
     var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
     var best = null, bestScore = 1e9, inHeader = !!cur.closest('header');
+    // Depuis un champ de saisie (large) : ▲ ▼ vont à l'élément aligné à gauche, dans le sens de lecture.
+    var wideIn = cur.tagName === 'INPUT' && a.width > 600;
     focusables().forEach(function (c) {
       if (c === cur) return;
       // ◀ ▶ restent dans l'écran : le menu du haut ne s'atteint qu'avec ▲.
@@ -276,8 +280,8 @@
       var p, s;
       if (dir === 'right') { if (b.left < a.right - 8) return; p = b.left - a.right; s = (b.bottom > a.top && b.top < a.bottom) ? 0 : Math.abs(by - ay); if (s > 500) return; }
       else if (dir === 'left') { if (b.right > a.left + 8) return; p = a.left - b.right; s = (b.bottom > a.top && b.top < a.bottom) ? 0 : Math.abs(by - ay); if (s > 500) return; }
-      else if (dir === 'down') { if (b.top < a.bottom - 8) return; p = b.top - a.bottom; s = Math.abs(bx - ax); }
-      else { if (b.bottom > a.top + 8) return; p = a.top - b.bottom; s = Math.abs(bx - ax); }
+      else if (dir === 'down') { if (b.top < a.bottom - 8) return; p = b.top - a.bottom; s = wideIn ? Math.abs(b.left - a.left) : Math.abs(bx - ax); }
+      else { if (b.bottom > a.top + 8) return; p = a.top - b.bottom; s = wideIn ? Math.abs(b.left - a.left) : Math.abs(bx - ax); }
       var score = (dir === 'left' || dir === 'right') ? p + s * 4 : p * 2 + s;
       if (score < bestScore) { bestScore = score; best = c; }
     });
@@ -294,6 +298,12 @@
     if (dir === 'left' && cur.closest('.preview')) {
       var cl = app.querySelector('.vlist.chs');
       if (cl && cl._last && cl._last.isConnected && visible(cl._last)) best = cl._last;
+    }
+    // V2 Réglages : ▲ ▼ restent dans leur colonne (rubriques ou réglages) ; tout en haut, le menu.
+    var spl = cur.closest('.snav, .spane');
+    if (spl && (dir === 'up' || dir === 'down') && best && !spl.contains(best) && !best.closest('header')) {
+      best = null;
+      if (dir === 'up') { var sn = document.querySelector('.nv.sel'); if (sn && visible(sn)) best = sn; }
     }
     // ▲ depuis la première rangée : les actions du bloc titre (première action), avant le menu.
     if (dir === 'up' && inRows && (!best || !inRows.contains(best))) {
@@ -325,6 +335,14 @@
     if (stack.length <= 1) { exitAsk(); return; }
     stack.pop();
     render(true);
+  }
+  // V2 : Retour d'abord « local » (sortir d'une rubrique des réglages, du mode suppression de Ma liste), puis écran précédent.
+  function localBack() {
+    if (!cur) return false;
+    if (cur.closest('.spane')) { var ne = app.querySelector('.snav .cat.on'); if (ne && visible(ne)) { setFocus(ne); return true; } }
+    var ed = app.querySelector('.mylist.editing');
+    if (ed && ed._stopEdit) { ed._stopEdit(); return true; }
+    return false;
   }
   function pathOf(e) { return e.getAttribute('data-k') || null; }
   var exitAt = 0;
@@ -936,7 +954,8 @@
     list: svg('<path d="M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.2M4 12h.2M4 17.5h.2"/>'),
     star: svg('<path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/>'),
     starOn: svg('<path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/>', true),
-    guide: svg('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.5h18M9 9.5v10"/>')
+    guide: svg('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.5h18M9 9.5v10"/>'),
+    trash: svg('<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l1 12.5h9l1-12.5M10.2 10.5v6M13.8 10.5v6"/>')
   };
   var PERSON = '<svg viewBox="0 0 24 24" width="54%" height="54%"><circle cx="12" cy="8.3" r="4.2" fill="currentColor"/><path d="M3.8,21 C4.6,16.4 8,14 12,14 C16,14 19.4,16.4 20.2,21 Z" fill="currentColor"/></svg>';
   function ficheParts(kind, name, plot) {
@@ -1646,36 +1665,97 @@
   }, 30000);
 
   SCREENS.search = function () {
-    var input = el('input', { cls: 'inp f first', type: 'search', placeholder: 'Un film, une série, une chaîne… (OK pour écrire)', 'data-k': 'q' });
-    var out = el('div');
+    var input = el('input', { cls: 'inp f first', type: 'search', placeholder: 'Rechercher un film, une série ou une chaîne…  (OK pour écrire)', 'data-k': 'q' });
+    var out = el('div'), hist = el('div', { cls: 'shist' }), jump = false;
     input._ok = function () { input.focus(); };
+    // V2 : recherches récentes (par profil, 8 au plus), proposées tant qu'aucun résultat n'est affiché.
+    function histList() { return load(pk('searchHist'), []) || []; }
+    function remember(q) { var h = histList().filter(function (x) { return norm(x) !== norm(q); }); h.unshift(q); save(pk('searchHist'), h.slice(0, 8)); }
+    function drawHist() {
+      hist.innerHTML = '';
+      var h = histList();
+      if (!h.length) return;
+      add(hist, [el('h2', { text: 'Recherches récentes' }), el('div', { cls: 'chips' }, h.map(function (q, i) {
+        return el('div', { cls: 'chip f', 'data-k': 'h' + i, text: q, ok: function () { input.value = q; jump = true; setFocus(input); input._done(); } });
+      }).concat([el('div', { cls: 'chip f clr', 'data-k': 'hclr', text: 'Effacer l\'historique', ok: function () { save(pk('searchHist'), []); setFocus(input); drawHist(); } })]))]);
+    }
     input._done = function () {
-      var q = norm(input.value);
+      var raw = input.value.trim(), q = norm(raw), go1 = jump;
+      jump = false;
       out.innerHTML = '';
-      if (q.length < 2) return;
+      if (q.length < 2) { drawHist(); return; }
+      hist.innerHTML = '';
       add(out, el('div', { cls: 'loading', text: 'Recherche…' }));
       Promise.all(['movie', 'series', 'live'].map(function (k) { return items(k, '').catch(function () { return []; }); })).then(function (r) {
+        if (norm(input.value) !== q) return;
         out.innerHTML = '';
         var labels = ['Films', 'Séries', 'Chaînes'], found = 0;
         r.forEach(function (list, k) {
-          var hits = list.filter(function (i) { return norm(i.name).indexOf(q) >= 0; }).slice(0, 40);
-          found += hits.length;
-          var kids = rowOf(labels[k], hits, function (i) { return k === 2 ? card(i, { land: true, sub: 'En direct', ok: function () { playLive(i, hits, null); } }) : card(i); });
+          var all = list.filter(function (i) { return norm(i.name).indexOf(q) >= 0; }), hits = all.slice(0, 40);
+          found += all.length;
+          var kids = rowOf(labels[k] + '  ·  ' + all.length, hits, function (i) { return k === 2 ? card(i, { land: true, sub: 'En direct', ok: function () { playLive(i, hits, null); } }) : card(i); });
           if (kids) add(out, kids);
         });
-        if (!found) add(out, el('p', { cls: 'empty', text: 'Aucun résultat.' }));
+        if (!found) add(out, el('p', { cls: 'empty', text: 'Aucun résultat pour « ' + raw + ' ».' }));
+        else remember(raw);
+        // Recherche lancée depuis l'historique : on arrive sur le premier résultat.
+        if (go1 && cur === input) { var f1 = out.querySelector('.f'); if (f1) setFocus(f1); }
       });
     };
-    return el('div', { cls: 'scroll vs' }, el('h1', { text: 'Rechercher' }), input, out);
+    drawHist();
+    return el('div', { cls: 'scroll vs' }, el('h1', { text: 'Rechercher' }), input, hist, out);
   };
 
   SCREENS.list = function () {
-    var wl = sorted(wlist), fv = sorted(favs);
-    var nodes = [el('h1', { text: 'Ma liste' })];
-    nodes.push(rowOf('Films et séries', wl, function (w) { return card(w); }) || el('p', { cls: 'empty', text: 'Ajoutez des films et des séries avec « + Ma liste » sur leur fiche.' }));
-    nodes.push(rowOf('Chaînes favorites', fv, function (c) { return card({ kind: 'f', id: c.id, name: c.name, image: c.image }, { land: true, sub: 'En direct', ok: function () { playLive(c, fv, '__fav'); } }); })
-      || el('p', { cls: 'empty', text: 'Dans Direct : « Ajouter aux favoris » à droite de la chaîne.' }));
-    return el('div', { cls: 'scroll vs' }, nodes);
+    var box = el('div', { cls: 'scroll vs mylist' }), editing = false;
+    var editBtn = fbtn('', 'trash', 'edit', function () { setEdit(!editing); });
+    function setEdit(on) {
+      editing = on; box.classList.toggle('editing', on);
+      editBtn.firstChild.innerHTML = FICONS[on ? 'check' : 'trash']; editBtn.lastChild.textContent = on ? 'Terminer' : 'Retirer des éléments';
+    }
+    setEdit(false);
+    box._stopEdit = function () { setEdit(false); };
+    // V2 : trois groupes (films, séries, chaînes), un état vide par groupe, et un mode « Retirer » (OK retire l'élément).
+    var groups = [
+      { title: 'Films', name: 'watchlist', map: wlist, empty: 'Aucun film. Sur la fiche d\'un film : « + Ma liste ».',
+        list: sorted(wlist).filter(function (w) { return w.kind === 'movie'; }), key: function (w) { return w.kind + w.id; }, mk: function (w) { return card(w); } },
+      { title: 'Séries', name: 'watchlist', map: wlist, empty: 'Aucune série. Sur la fiche d\'une série : « + Ma liste ».',
+        list: sorted(wlist).filter(function (w) { return w.kind !== 'movie'; }), key: function (w) { return w.kind + w.id; }, mk: function (w) { return card(w); } },
+      { title: 'Chaînes', name: 'favorites', map: favs, empty: 'Aucune chaîne. Dans En direct : « Ajouter aux favoris ».',
+        list: sorted(favs), key: function (c) { return c.id; },
+        mk: function (c, all) { return card({ kind: 'f', id: c.id, name: c.name, image: c.image }, { land: true, sub: 'En direct', ok: function () { playLive(c, all, '__fav'); } }); } }
+    ];
+    var total = groups.reduce(function (n, g) { return n + g.list.length; }, 0);
+    add(box, el('div', { cls: 'lhead' }, el('h1', { text: 'Ma liste' }), total ? editBtn : null));
+    if (!total) {
+      add(box, el('div', { cls: 'lempty' }, el('h2', { text: 'Votre liste est vide' }),
+        el('p', { cls: 'muted', text: 'Films et séries : « + Ma liste » sur leur fiche (ou depuis le bloc titre de l\'accueil). Chaînes : « Ajouter aux favoris » dans En direct.' })));
+      return box;
+    }
+    var firstSet = false;
+    groups.forEach(function (g) {
+      var h = el('h2', { text: g.title + (g.list.length ? '  ·  ' + g.list.length : '') });
+      if (!g.list.length) { add(box, [h, el('p', { cls: 'empty', text: g.empty })]); return; }
+      var row = el('div', { cls: 'row' }, g.list.map(function (it) {
+        var c = g.mk(it, g.list), open = c._ok;
+        if (!firstSet) { c.classList.add('first'); firstSet = true; }
+        var im = c.querySelector('.img'); if (im) add(im, el('div', { cls: 'rm' }, ico('trash')));
+        c._ok = function () {
+          if (!editing) { open(); return; }
+          toggle(g.map, g.name, g.key(it), it);
+          var nx = c.nextElementSibling || c.previousElementSibling;
+          row.removeChild(c);
+          toast(g.name === 'favorites' ? 'Retirée des favoris' : 'Retiré de Ma liste');
+          var n = row.children.length;
+          h.textContent = g.title + (n ? '  ·  ' + n : '');
+          if (!n) { row.parentNode.replaceChild(el('p', { cls: 'empty', text: g.empty }), row); nx = null; }
+          setFocus(nx || editBtn);
+        };
+        return c;
+      }));
+      add(box, [h, row]);
+    });
+    return box;
   };
 
   function footPanel() {
@@ -1724,7 +1804,7 @@
 
   function comfortPanel() {
     function cycle(label, store, values, labels, def) {
-      var v = load(store, def), b = el('div', { cls: 'btn f' });
+      var v = load(store, def), b = el('div', { cls: 'btn f cyc' });
       function txt() { b.textContent = label + ' : ' + labels[values.indexOf(v) < 0 ? 0 : values.indexOf(v)]; }
       b._ok = function () { v = values[(values.indexOf(v) + 1) % values.length]; save(store, v); txt(); if (store === 'theme') applyTheme(); if (store === 'anim') applyAnim(); };
       txt(); return b;
@@ -1734,7 +1814,7 @@
     city._done = function () { save('weatherCity', city.value.trim()); save('wxCache', null); toast('Ville enregistrée'); };
     return el('div', { cls: 'panel' }, el('h2', { text: 'Thème, veille et confort', style: 'margin-top:0' }),
       cycle('Thème', 'theme', ['cinema', 'glass', 'oled', 'auto'], ['Cinéma (bleu nuit)', 'Verre (photos plein cadre, effet verre)', 'Nuit OLED (noir pur)', 'Automatique (OLED de 20 h à 7 h)'], 'cinema'),
-      cycle('Animations', 'anim', ['smooth', 'off'], ['fluides (façon Apple TV)', 'instantanées (si la TV rame)'], 'smooth'),
+      cycle('Animations', 'anim', ['smooth', 'off', 'ultra'], ['Équilibrées (recommandé)', 'Turbo, aucune animation (si la TV rame)', 'Ultra cinéma (fond animé, fondus plus longs)'], 'smooth'),
       cycle('Écran de veille', 'saverMin', [5, 10, 3, 0], ['après 5 min', 'après 10 min', 'après 3 min', 'jamais'], 5),
       cycle('« Toujours là ? »', 'stillHours', [3, 4, 2, 0], ['après 3 h', 'après 4 h', 'après 2 h', 'jamais'], 3),
       cycle('Réserve de lecture', 'turbo', [false, true], ['normale', 'renforcée (Turbo : moins de coupures, démarrage +1 à 2 s)'], false),
@@ -1745,9 +1825,9 @@
   function startPanel() {
     var introMode = load('introMode', 'full'), lastOn = load('startLast', false);
     var labels = { full: 'Image et son', image: 'Image seule', off: 'Désactivée' }, nextMode = { full: 'image', image: 'off', off: 'full' };
-    var ib = el('div', { cls: 'btn f', text: 'Ouverture : ' + labels[introMode] });
+    var ib = el('div', { cls: 'btn f cyc', text: 'Ouverture : ' + labels[introMode] });
     ib._ok = function () { introMode = nextMode[introMode]; save('introMode', introMode); ib.textContent = 'Ouverture : ' + labels[introMode]; };
-    var lb2 = el('div', { cls: 'btn f', text: 'Démarrer sur la dernière chaîne : ' + (lastOn ? 'oui' : 'non') });
+    var lb2 = el('div', { cls: 'btn f cyc', text: 'Démarrer sur la dernière chaîne : ' + (lastOn ? 'oui' : 'non') });
     lb2._ok = function () { lastOn = !lastOn; save('startLast', lastOn); lb2.textContent = 'Démarrer sur la dernière chaîne : ' + (lastOn ? 'oui' : 'non'); };
     return el('div', { cls: 'panel' }, el('h2', { text: 'Démarrage', style: 'margin-top:0' }), ib, lb2,
       el('p', { cls: 'muted', text: 'Avec « dernière chaîne », le direct démarre tout seul au lancement d\'ADI TV ; Retour ramène à l\'accueil.' }));
@@ -1775,29 +1855,52 @@
       else if (exp) { var d = Math.floor((exp - now) / 86400); health = d < 0 ? 'Abonnement expiré' : d <= 7 ? 'Expire dans ' + d + ' jour' + (d > 1 ? 's' : '') : 'Actif · ' + d + ' jours restants'; color = d < 0 ? 'err' : d <= 7 ? 'warn' : 'ok'; }
       else { health = str(u.status) || 'non communiqué'; color = 'sub'; }
       var fmtLive = load('liveFormat', 'ts');
-      var fmtBtn = el('div', { cls: 'btn f first', text: 'Format du direct : ' + (fmtLive === 'ts' ? 'MPEG-TS' : 'HLS (m3u8)') });
+      var fmtBtn = el('div', { cls: 'btn f cyc', text: 'Format du direct : ' + (fmtLive === 'ts' ? 'MPEG-TS' : 'HLS (m3u8)') });
       fmtBtn._ok = function () { fmtLive = fmtLive === 'ts' ? 'm3u8' : 'ts'; save('liveFormat', fmtLive); fmtBtn.textContent = 'Format du direct : ' + (fmtLive === 'ts' ? 'MPEG-TS' : 'HLS (m3u8)'); };
       function tr(k, v, c) { return el('tr', {}, el('td', { text: k }), el('td', { cls: c || '', text: v })); }
-      return el('div', { cls: 'scroll vs' }, el('h1', { text: 'Réglages' }),
-        el('div', { cls: 'panel' }, el('h2', { text: 'Abonnement', style: 'margin-top:0' }),
+      // V2 : deux colonnes. À gauche les rubriques, à droite la rubrique choisie (les mêmes panneaux qu'en V1).
+      return el('div', { cls: 'scroll', style: 'padding-top:0' }, el('h1', { text: 'Réglages' }), settingsSplit([
+        { id: 'abo', label: 'Abonnement', node: el('div', { cls: 'panel' }, el('h2', { text: 'Abonnement', style: 'margin-top:0' }),
           el('table', { cls: 'facts2' }, tr('Santé', health, color), tr('Statut', str(u.status) || '—'),
             tr('Fin', exp ? new Date(exp * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'non communiquée'),
             tr('Connexions', u.max_connections ? u.max_connections + ' simultanée(s) · ' + (u.active_cons || 0) + ' en cours' : 'non communiqué'),
-            tr('Serveur', acc.server.replace(/^(https?:\/\/[^/]+).*$/, '$1')))),
-        profilesPanel(),
-        tmdbPanel(),
-        footPanel(),
-        startPanel(),
-        comfortPanel(),
-        mpxPanel(),
-        el('div', { cls: 'panel' }, el('h2', { text: 'Lecture', style: 'margin-top:0' }), fmtBtn,
-          el('p', { cls: 'muted', text: 'MPEG-TS convient à la plupart des fournisseurs. Si une chaîne ne démarre pas, essayez HLS. Lecteur : ' + (HAS_AV ? 'lecteur natif Samsung (AVPlay)' : 'lecteur du navigateur (test)') + '.' })),
-        el('div', { cls: 'panel' }, el('h2', { text: 'Catalogue et compte', style: 'margin-top:0' }),
-          el('div', { cls: 'btn f', text: '↻  Recharger le catalogue', ok: function () { mem = {}; save('recent.movie', null); save('recent.series', null); toast('Catalogue rechargé'); } }),
-          el('div', { cls: 'btn f', text: 'Changer d\'abonnement', ok: function () { stack = []; go('login'); } }),
-          el('p', { cls: 'muted', text: 'ADI TV pour Samsung ' + VERSION + ' · Vos accès, reprises et listes restent sur ce téléviseur.' })));
+            tr('Serveur', acc.server.replace(/^(https?:\/\/[^/]+).*$/, '$1'))),
+          el('div', { cls: 'sacts' },
+            el('div', { cls: 'btn f', text: '↻  Recharger le catalogue', ok: function () { mem = {}; save('recent.movie', null); save('recent.series', null); toast('Catalogue rechargé'); } }),
+            el('div', { cls: 'btn f', text: 'Changer d\'abonnement', ok: function () { stack = []; go('login'); } })),
+          el('p', { cls: 'muted', text: 'ADI TV pour Samsung ' + VERSION + ' · Vos accès, reprises et listes restent sur ce téléviseur.' })) },
+        { id: 'prof', label: 'Profils', node: profilesPanel() },
+        { id: 'play', label: 'Lecture', node: el('div', { cls: 'panel' }, el('h2', { text: 'Lecture', style: 'margin-top:0' }), fmtBtn,
+          el('p', { cls: 'muted', text: 'MPEG-TS convient à la plupart des fournisseurs. Si une chaîne ne démarre pas, essayez HLS. Lecteur : ' + (HAS_AV ? 'lecteur natif Samsung (AVPlay)' : 'lecteur du navigateur (test)') + '.' })) },
+        { id: 'start', label: 'Démarrage', node: startPanel() },
+        { id: 'look', label: 'Thème et confort', node: comfortPanel() },
+        { id: 'tmdb', label: 'Affiches (TMDB)', node: tmdbPanel() },
+        { id: 'foot', label: 'FootAdi', node: footPanel() },
+        { id: 'mpx', label: 'Multiplex', node: mpxPanel() }
+      ]));
     });
   };
+  // Rubrique affichée : gardée si l'écran est redessiné (ex. profil supprimé).
+  var setsSec = 0;
+  function settingsSplit(secs) {
+    var nav = el('div', { cls: 'cats vs vlist snav' }), pane = el('div', { cls: 'spane vs' }), entries = [];
+    if (setsSec >= secs.length) setsSec = 0;
+    function show(i) {
+      setsSec = i;
+      secs.forEach(function (sc, j) { sc.node.classList.toggle('hidden', j !== i); entries[j].classList.toggle('on', j === i); });
+      setY(pane, 0);
+    }
+    secs.forEach(function (sc, i) {
+      add(pane, sc.node);
+      var e = el('div', { cls: 'cat f' + (i === setsSec ? ' first' : ''), 'data-k': 'set' + sc.id, text: sc.label,
+        onfocus: function () { if (!entries[i].classList.contains('on')) show(i); },
+        // OK (ou ▶) : premier réglage de la rubrique.
+        ok: function () { var t = sc.node.querySelector('.f'); if (t && visible(t)) setFocus(t); } });
+      entries.push(e); add(nav, e);
+    });
+    show(setsSec);
+    return el('div', { cls: 'split' }, el('div', { cls: 'lpanel lcats' }, el('div', { cls: 'lph', text: 'Rubriques' }), nav), el('div', { cls: 'lpanel lset' }, pane));
+  }
 
   // ---------------- lecteur ----------------
   var vid = $('#vid'), avEl = $('#av');
@@ -2320,7 +2423,8 @@
     if (g && !was && bdUrl) { frostUrl = null; makeFrost(bdUrl); }
     if (!g && was) { var top = $('#top'); if (top) top.classList.remove('away'); setFrost(null); }
   }
-  function applyAnim() { document.documentElement.classList.toggle('noanim', load('anim', 'smooth') === 'off'); }
+  // Animations : Équilibrées (par défaut), Turbo (aucune), Ultra cinéma (fond qui avance lentement, fondus plus longs).
+  function applyAnim() { var m = load('anim', 'smooth'), h = document.documentElement; h.classList.toggle('noanim', m === 'off'); h.classList.toggle('ultra', m === 'ultra'); }
   applyTheme(); applyAnim(); setInterval(applyTheme, 60000);
 
   // ---------------- écran de veille (affiches, heure, météo, prochain match) ----------------
@@ -2499,7 +2603,7 @@
     else if (k === K.UP) move('up');
     else if (k === K.DOWN) move('down');
     else if (k === K.ENTER) { if (cur && cur._ok) cur._ok(); }
-    else if (k === K.BACK || k === K.ESC) back();
+    else if (k === K.BACK || k === K.ESC) { if (!localBack()) back(); }
     else return;
     ev.preventDefault();
   });
