@@ -82,10 +82,11 @@ var TMDB = (function () {
     return fr ? fr.key : null;
   }
   function details(type, id) {
-    return get(type + '/' + id, { language: 'fr-FR', append_to_response: 'images,videos', include_image_language: 'fr,en,null', include_video_language: 'fr,en' }).then(function (d) {
+    return get(type + '/' + id, { language: 'fr-FR', append_to_response: 'images,videos,external_ids', include_image_language: 'fr,en,null', include_video_language: 'fr,en' }).then(function (d) {
       return { id: d.id, type: type, title: d.title || d.name, b: d.backdrop_path, p: d.poster_path, l: pickLogo(d.images), o: (d.overview || '').length > 900 ? d.overview.slice(0, 897) + '…' : (d.overview || ''),
         r: d.vote_average || 0, y: String(d.release_date || d.first_air_date || '').slice(0, 4), g: (d.genres || []).slice(0, 2).map(function (g) { return g.name; }).join(', '),
-        d: d.runtime || (d.episode_run_time && d.episode_run_time[0]) || 0, tr: pickTrailer(d.videos), at: Date.now() };
+        d: d.runtime || (d.episode_run_time && d.episode_run_time[0]) || 0, tr: pickTrailer(d.videos), at: Date.now(),
+        im: d.imdb_id || (d.external_ids && d.external_ids.imdb_id) || '', ot: d.original_title || d.original_name || '' };
     });
   }
   // Correspondance d'un élément du catalogue (kind = movie | series).
@@ -103,7 +104,32 @@ var TMDB = (function () {
     pending[ck] = p;
     return p;
   }
+  // Identifiant IMDb (pour les notes OMDb) : déjà connu, sinon demandé une fois et gardé dans le cache.
+  function imdb(d) {
+    if (!d) return Promise.resolve('');
+    if (typeof d.im === 'string') return Promise.resolve(d.im);
+    return get(d.type + '/' + d.id + '/external_ids', {}).then(function (r) { d.im = (r && r.imdb_id) || ''; persist(); return d.im; }).catch(function () { return ''; });
+  }
   function cached(item) { var v = cache[item.kind + ':' + item.id]; return v || null; }
+  // Titre français d'un identifiant TMDB (pour retrouver dans le catalogue un titre venu de Trakt). Gardé 30 jours, 1 500 au plus.
+  var frc = {};
+  try { frc = JSON.parse(localStorage.getItem('aditv.tmdbFr') || '{}'); } catch (e) { frc = {}; }
+  var frT = null;
+  function frTitle(type, id) {
+    var k = type + id, c = frc[k];
+    if (c && Date.now() - c.at < 30 * 864e5) return Promise.resolve(c);
+    return get(type + '/' + id, { language: 'fr-FR' }).then(function (d) {
+      var v = { title: d.title || d.name || '', original_title: d.original_title || d.original_name || '', release_date: d.release_date || d.first_air_date || '', at: Date.now() };
+      frc[k] = v;
+      clearTimeout(frT);
+      frT = setTimeout(function () {
+        var ks = Object.keys(frc);
+        if (ks.length > 1500) ks.sort(function (x, y) { return frc[x].at - frc[y].at; }).slice(0, ks.length - 1500).forEach(function (x) { delete frc[x]; });
+        try { localStorage.setItem('aditv.tmdbFr', JSON.stringify(frc)); } catch (e) { frc = {}; }
+      }, 1500);
+      return v;
+    });
+  }
   function credits(type, id) {
     return get(type + '/' + id + (type === 'tv' ? '/aggregate_credits' : '/credits'), { language: 'fr-FR' }).then(function (c) {
       var list = (c.cast || []).slice(0, 14).map(function (p) { return { name: p.name, role: p.character || (p.roles && p.roles[0] && p.roles[0].character) || '', photo: p.profile_path }; });
@@ -141,7 +167,7 @@ var TMDB = (function () {
       x.send();
     });
   }
-  return { clean: clean, searchKey: searchKey, similarity: similarity, match: match, cached: cached, credits: credits, trending: trending,
+  return { clean: clean, searchKey: searchKey, similarity: similarity, match: match, cached: cached, imdb: imdb, frTitle: frTitle, credits: credits, trending: trending,
     recommendations: recommendations, img: img,
     backdrops: function () { return Object.keys(cache).map(function (k) { return cache[k]; }).filter(function (v) { return v && v.b; }).map(function (v) { return { b: v.b, t: v.title }; }); }, hasKey: function () { return !!key(); }, test: test, clearCache: function () { cache = {}; persist(); } };
 })();

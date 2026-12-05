@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '2.1.0';
+  var VERSION = '2.2.0';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -133,6 +133,7 @@
   function pk(name) { return activeProfile === 'main' ? name : name + '~' + activeProfile; }
   var progress = load(pk('progress'), {}), wlist = load(pk('watchlist'), {}), favs = load(pk('favorites'), {});
   function loadProfileData() { progress = load(pk('progress'), {}); wlist = load(pk('watchlist'), {}); favs = load(pk('favorites'), {}); }
+  TRAKT.setProfileKey(pk);
   function setProgress(o) {
     if (o.dur > 0 && o.pos / o.dur > 0.95) delete progress[o.key];
     else if (o.pos > 30000) { o.at = Date.now(); progress[o.key] = o; }
@@ -140,7 +141,14 @@
     if (typeof updatePreview === 'function') updatePreview();
   }
   function resumeList() { return Object.keys(progress).map(function (k) { return progress[k]; }).sort(function (a, b) { return b.at - a.at; }).slice(0, 20); }
-  function toggle(map, name, key, val) { if (map[key]) delete map[key]; else { val.at = Date.now(); map[key] = val; } save(pk(name), map); if (typeof updatePreview === 'function') updatePreview(); return !!map[key]; }
+  function toggle(map, name, key, val) {
+    var old = map[key];
+    if (old) delete map[key]; else { val.at = Date.now(); map[key] = val; }
+    save(pk(name), map);
+    if (name === 'watchlist') traktToggle(map[key] || null, old || null);
+    if (typeof updatePreview === 'function') updatePreview();
+    return !!map[key];
+  }
   function sorted(map) { return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.at - a.at; }); }
 
   // ---------------- navigation à la télécommande ----------------
@@ -379,7 +387,7 @@
   }
   function render(restoring) {
     var s = stack[stack.length - 1], my = ++renderId;
-    var topNav = { home: 1, movies: 1, series: 1, live: 1, search: 1, list: 1, settings: 1 };
+    var topNav = { home: 1, movies: 1, series: 1, live: 1, radio: 1, search: 1, list: 1, settings: 1 };
     $('#top').classList.toggle('hidden', s.name === 'login');
     Array.prototype.forEach.call(document.querySelectorAll('.nv'), function (n) { n.classList.toggle('sel', n.getAttribute('data-go') === s.name); });
     // Aucune sélection fantôme : le menu du haut reste à l'écran d'un écran à l'autre.
@@ -412,7 +420,7 @@
     });
   }
   // Menu du haut : icônes (mêmes dessins que sur Fire TV), nom affiché sous l'icône sélectionnée.
-  [['search', 'Rechercher', 'search'], ['home', 'Accueil', 'home'], ['movies', 'Films', 'movies'], ['series', 'Séries', 'tv'], ['live', 'En direct', 'live'], ['foot', 'FootAdi', 'ball'],
+  [['search', 'Rechercher', 'search'], ['home', 'Accueil', 'home'], ['movies', 'Films', 'movies'], ['series', 'Séries', 'tv'], ['live', 'En direct', 'live'], ['radio', 'Radios', 'radio'], ['foot', 'FootAdi', 'ball'],
     ['list', 'Ma liste', 'bookmark'], ['settings', 'Réglages', 'settings']].forEach(function (t) {
     var n = el('div', { cls: 'nv f', 'data-go': t[0] }, el('span', { cls: 'ic' }), el('span', { cls: 'lb', text: t[1] }));
     n.firstChild.innerHTML = ICONS[t[2]] || '';
@@ -584,7 +592,8 @@
           add(body, el('div', { cls: 'kicker', text: extra && extra !== kind ? extra + '  ·  ' + kind : kind }));
           if (d && d.l) add(body, el('img', { cls: 'logo', src: TMDB.img(d.l, 'w500') }));
           else add(body, el('h1', { text: d && d.title ? d.title : TMDB.clean(it.name).title }));
-          var meta = [d && d.y || it.year, d && d.g, d && d.d ? durFr(d.d) : '', d && d.r ? '★ ' + d.r.toFixed(1).replace('.', ',') : ''].filter(Boolean);
+          var om = d && d.im ? OMDB.cached({ imdb: d.im }) : null;
+          var meta = [d && d.y || it.year, d && d.g, d && d.d ? durFr(d.d) : '', om && om.imdb ? 'IMDb ' + OMDB.fr(om.imdb) : d && d.r ? '★ ' + d.r.toFixed(1).replace('.', ',') : ''].filter(Boolean);
           if (meta.length) add(body, el('div', { cls: 'meta' }, meta.map(function (m) { return el('span', { text: m }); })));
           if (d && d.o) add(body, el('div', { cls: 'plot', text: d.o }));
           var acts0 = function () { return mk ? mk() : vodActs(it, d); };
@@ -755,7 +764,7 @@
       var rows = el('div', { cls: 'home-rows vs' });
       var slot = {};
       function place(name, nodes) { var s0 = slot[name]; if (!s0) return; s0.innerHTML = ''; add(s0, nodes); settle(rows); }
-      ['night', 'resume', 'sport', 'top-movie', 'news', 'favs', 'because', 'top-series', 'recent-movie', 'recent-series', 'list', 'hint'].forEach(function (n) { slot[n] = el('div'); rows.appendChild(slot[n]); });
+      ['night', 'resume', 'sport', 'top-movie', 'news', 'favs', 'because', 'trakt', 'top-series', 'recent-movie', 'recent-series', 'list', 'hint'].forEach(function (n) { slot[n] = el('div'); rows.appendChild(slot[n]); });
       var feat = movies.filter(function (m) { return m.image; })[0] || series[0];
       place('resume', rowOf('Reprendre la lecture', res, function (p) {
         return card({ kind: 'r', id: p.key, name: p.title, image: p.image }, { land: true, progress: p.dur ? p.pos / p.dur : 0,
@@ -814,6 +823,13 @@
         var nf = news.filter(function (i) { return i.kind === 'movie'; }).length, ns = news.length - nf;
         place('news', rowOf('Nouveautés de la semaine' + (news.length ? '  ·  ' + [nf ? nf + ' film' + (nf > 1 ? 's' : '') : '', ns ? ns + ' série' + (ns > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') : ''), uniq,
           function (m) { return card(m, { info: info, extra: 'Nouveau' }); }));
+        // Trakt : Ma liste synchronisée en arrière-plan, puis « Recommandé pour vous » (titres présents dans l'abonnement).
+        if (TRAKT.connected()) {
+          traktSync(false);
+          traktRecs(idx).then(function (out) {
+            if (out.length) place('trakt', rowOf('Recommandé pour vous sur Trakt', out, function (m) { return card(m, { info: info, extra: 'Trakt' }); }));
+          }).catch(function () { });
+        }
         if (!TMDB.hasKey()) return;
         [['movie', 'movie', 'top-movie', 'Top 10 des films du moment'], ['tv', 'series', 'top-series', 'Top 10 des séries du moment']].forEach(function (t) {
           TMDB.trending(t[0]).then(function (list) {
@@ -971,6 +987,7 @@
     list: svg('<path d="M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.2M4 12h.2M4 17.5h.2"/>'),
     star: svg('<path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/>'),
     starOn: svg('<path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/>', true),
+    stop: svg('<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>', true),
     guide: svg('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.5h18M9 9.5v10"/>'),
     trash: svg('<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l1 12.5h9l1-12.5M10.2 10.5v6M13.8 10.5v6"/>')
   };
@@ -978,17 +995,25 @@
   function ficheParts(kind, name, plot) {
     var h = el('h1', { text: name });
     var parts = { kind: kind, name: name, poster: el('div', { cls: 'fposter hidden' }), tbox: el('div', { cls: 'ftitle' }, h), h1: h,
-      facts: el('div', { cls: 'fmeta' }), plot: el('div', { cls: 'fplot', text: plot }), crew: el('div', { cls: 'fcrew hidden' }),
+      facts: el('div', { cls: 'fmeta' }), rates: el('div', { cls: 'frates hidden' }), plot: el('div', { cls: 'fplot', text: plot }), crew: el('div', { cls: 'fcrew hidden' }),
       actions: el('div', { cls: 'actions' }), after: el('div'), details: el('div'), det: {} };
     parts.more = el('div', { cls: 'fmore f hidden', 'data-k': 'more', ok: function () { openMore(parts.name, parts.plot.textContent); } }, ico('info'), el('span', { text: 'En savoir plus' }));
     if (!plot) parts.plot.classList.add('hidden');
     return parts;
   }
   function setMeta(parts, v) {
+    parts.lastMeta = v;
     parts.facts.innerHTML = '';
     [v.year, v.genre, v.dur, v.seasons].filter(Boolean).forEach(function (t) { add(parts.facts, el('span', { text: t })); });
-    // Seule note affichée : TMDB (source connue). La note du fournisseur, de source inconnue, est masquée.
-    if (v.rate > 0) add(parts.facts, el('span', { cls: 'rate', text: '★ ' + v.rate.toFixed(1).replace('.', ',') + ' TMDB' }));
+    // Notes de sources connues : IMDb, Rotten Tomatoes, Metacritic (OMDb) sur leur propre ligne, sinon TMDB dans la ligne d'infos.
+    // La note du fournisseur est masquée.
+    var om = parts.om, r = parts.rates;
+    r.innerHTML = '';
+    if (om) [['IMDb', om.imdb ? OMDB.fr(om.imdb) : ''], ['Rotten Tomatoes', om.rt ? om.rt.replace('%', '\u00a0%') : ''], ['Metacritic', om.mc]].forEach(function (x) {
+      if (x[1]) add(r, el('span', { cls: 'rt' }, el('b', { text: x[0] }), el('span', { text: x[1] })));
+    });
+    r.classList.toggle('hidden', !r.firstChild);
+    if (!(om && om.imdb) && v.rate > 0) add(parts.facts, el('span', { cls: 'rate', text: '★ ' + v.rate.toFixed(1).replace('.', ',') + ' TMDB' }));
     parts.facts.classList.toggle('hidden', !parts.facts.firstChild);
   }
   function setCrew(parts, who) {
@@ -1012,14 +1037,14 @@
   function ficheNode(parts, kicker, middle) {
     return el('div', { cls: 'scroll vs fiche' },
       el('div', { cls: 'ftop' }, parts.poster,
-        el('div', { cls: 'fcol' }, el('div', { cls: 'kicker', text: kicker }), parts.tbox, parts.facts, parts.plot, parts.more, parts.actions, parts.crew)),
+        el('div', { cls: 'fcol' }, el('div', { cls: 'kicker', text: kicker }), parts.tbox, parts.facts, parts.rates, parts.plot, parts.more, parts.actions, parts.crew)),
       middle, parts.after, parts.details);
   }
   // V2 : panneau « Détails » en bas de fiche (atteint avec ▼) ; valeurs du fournisseur, complétées par TMDB.
   function setDetails(parts, v) {
     Object.keys(v).forEach(function (k) { if (v[k]) parts.det[k] = v[k]; });
     var order = [['genre', 'Genre'], ['dur', 'Durée'], ['seasons', 'Saisons'], ['eps', 'Épisodes'], ['year', 'Sortie'],
-      ['rate', 'Note TMDB'], ['country', 'Pays'], ['video', 'Vidéo'], ['audio', 'Audio']];
+      ['imdb', 'Note IMDb'], ['rt', 'Rotten Tomatoes'], ['mc', 'Metacritic'], ['rate', 'Note TMDB'], ['country', 'Pays'], ['video', 'Vidéo'], ['audio', 'Audio']];
     var rows = order.filter(function (o) { return parts.det[o[0]]; });
     parts.details.innerHTML = '';
     if (rows.length < 2) return;
@@ -1090,6 +1115,10 @@
       fields: [{ name: 'value', label: 'Clé ou jeton TMDB', placeholder: 'Coller ici', secret: true }] },
     footKey: { title: 'Clé API-Football', intro: 'Collez la clé de votre compte api-football.com (tableau de bord, « API Key »).',
       fields: [{ name: 'value', label: 'Clé API-Football', placeholder: 'Coller ici', secret: true }] },
+    omdbKey: { title: 'Clé OMDb', intro: 'Collez la clé reçue par e-mail d\'omdbapi.com (après avoir cliqué sur le lien d\'activation).',
+      fields: [{ name: 'value', label: 'Clé OMDb', placeholder: 'Coller ici', secret: true }] },
+    traktApp: { title: 'Application Trakt', intro: 'Sur trakt.tv/oauth/applications, ouvrez votre application « ADI TV » et copiez ses deux clés.',
+      fields: [{ name: 'clientid', label: 'Client ID', placeholder: 'Coller ici' }, { name: 'secret', label: 'Client Secret', placeholder: 'Coller ici', secret: true }] },
     fdKey: { title: 'Clé football-data.org', intro: 'Collez la clé reçue par e-mail après l\'inscription gratuite sur football-data.org (« API Token »).',
       fields: [{ name: 'value', label: 'Clé football-data.org', placeholder: 'Coller ici', secret: true }] }
   };
@@ -1267,11 +1296,25 @@
     setCrew(parts, fb.director);
     setDetails(parts, { year: fb.meta.year, genre: fb.meta.genre, dur: fb.meta.dur, seasons: fb.meta.seasons, eps: fb.meta.eps, who: fb.director });
     if (fb.tech) setDetails(parts, fb.tech);
-    if (!TMDB.hasKey()) { whenShown(function () { fallback(); checkMore(parts); }); return; }
+    // Notes OMDb : par l'identifiant IMDb (TMDB), sinon par le titre et l'année.
+    function omdbFor(d) {
+      if (!OMDB.hasKey()) return;
+      (d ? TMDB.imdb(d) : Promise.resolve('')).then(function (im) {
+        var c = TMDB.clean(it.name);
+        return OMDB.ratings({ imdb: im, title: (d && d.ot) || c.title, year: (d && d.y) || c.year || fb.meta.year, kind: it.kind });
+      }).then(function (om) {
+        if (!om || !parts.tbox.isConnected) return;
+        parts.om = om;
+        setMeta(parts, parts.lastMeta);
+        setDetails(parts, { imdb: om.imdb ? OMDB.fr(om.imdb) + ' / 10' + (om.votes ? ' · ' + OMDB.votesFr(om.votes) : '') : '',
+          rt: om.rt ? om.rt.replace('%', '\u00a0%') : '', mc: om.mc ? om.mc + ' / 100' : '' });
+      });
+    }
+    if (!TMDB.hasKey()) { whenShown(function () { fallback(); checkMore(parts); }); omdbFor(null); return; }
     TMDB.match(it).then(function (d) { whenShown(function () { apply(d); }); });
     function apply(d) {
       if (!parts.tbox.isConnected) return;
-      if (!d) { fallback(); checkMore(parts); return; }
+      if (!d) { fallback(); checkMore(parts); omdbFor(null); return; }
       if (d.b) setBackdrop(TMDB.img(d.b, 'w1280'));
       else if (fb.bd) setBackdrop(fb.bd);
       else showPoster(parts, d.p ? TMDB.img(d.p, 'w500') : fb.poster);
@@ -1285,6 +1328,7 @@
       var m = fb.meta;
       setMeta(parts, { year: d.y || m.year, genre: d.g || m.genre, dur: it.kind === 'movie' ? (durFr(d.d) || m.dur) : '', seasons: m.seasons, rate: d.r });
       setDetails(parts, { year: d.y, genre: d.g, dur: it.kind === 'movie' ? durFr(d.d) : '', rate: d.r ? d.r.toFixed(1).replace('.', ',') + ' / 10' : '' });
+      omdbFor(d);
       if (d.tr) add(parts.actions, fbtn('Bande-annonce', 'trailer', 'trailer', function () { openTrailer(d.tr, d.title || parts.name); }));
       lateFocus();
       setTimeout(function () { checkMore(parts); }, 60);
@@ -1560,6 +1604,162 @@
       return el('div', { cls: 'scroll', style: 'padding-top:0' }, el('h1', { text: 'En direct' }), el('div', { cls: 'live' },
         el('div', { cls: 'lpanel lcats' }, el('div', { cls: 'lph', text: 'Catégories' }), catBox), el('div', { cls: 'lpanel lchs' }, chHead, chBox), pv));
     });
+  };
+
+  // ---------------- Radios (Radio Browser) ----------------
+  // Son seul : lecteur natif Samsung (AVPlay) sur la TV, élément audio ailleurs. La radio continue pendant qu'on
+  // navigue dans ADI TV ; elle s'arrête dès qu'une vidéo démarre, avec la touche Stop, ou appli en arrière-plan.
+  var RA = { st: null, state: 'off', msg: '', av: false, el: null, onChange: null };
+  function raSet(state, msg) {
+    RA.state = state; RA.msg = msg || '';
+    // Radio en cours : l'icône « Radios » du menu devient un égaliseur animé.
+    var n = $('#nav .nv[data-go="radio"]');
+    if (n) {
+      if (!n._eq) { n._eq = el('span', { cls: 'eq' }, el('i'), el('i'), el('i')); n.firstChild.appendChild(n._eq); }
+      n.classList.toggle('onair', !!RA.st && (state === 'on' || state === 'loading'));
+      n._eq.classList.toggle('wait', state === 'loading');
+    }
+    if (RA.onChange) RA.onChange();
+  }
+  function raHalt() {
+    if (RA.av) { RA.av = false; try { webapis.avplay.stop(); webapis.avplay.close(); } catch (e) { } }
+    if (RA.el) { RA.el.onerror = RA.el.onplaying = RA.el.onwaiting = null; try { RA.el.pause(); RA.el.removeAttribute('src'); RA.el.load(); } catch (e) { } }
+  }
+  function radioStop() { if (!RA.st) return; raHalt(); RA.st = null; raSet('off'); }
+  function radioPlay(st) {
+    raHalt();
+    RA.st = st; raSet('loading');
+    var mine = st;
+    RADIO.click(st.id);
+    var rec = (load(pk('radioRecent'), []) || []).filter(function (x) { return x.id !== st.id; });
+    rec.unshift(st); save(pk('radioRecent'), rec.slice(0, 12));
+    function fail() { if (RA.st !== mine) return; raHalt(); raSet('error', 'Cette radio ne répond pas en ce moment. Essayez-en une autre.'); }
+    function playing() { if (RA.st === mine && RA.state !== 'on') raSet('on'); }
+    if (HAS_AV) {
+      var av = webapis.avplay;
+      try {
+        av.open(st.url); RA.av = true;
+        try { av.setDisplayRect(0, 0, 1, 1); } catch (e) { /* son seul */ }
+        av.setListener({ onbufferingstart: function () { if (RA.st === mine) raSet('loading'); }, onbufferingcomplete: playing, oncurrentplaytime: playing,
+          onstreamcompleted: fail, onerror: fail, onevent: function () { }, ondrmevent: function () { }, onsubtitlechange: function () { } });
+        try { av.setTimeoutForBuffering(15); } catch (e) { }
+        av.prepareAsync(function () { if (RA.st !== mine) return; try { av.play(); } catch (e) { fail(); return; } playing(); }, fail);
+      } catch (e) { fail(); }
+    } else {
+      var a = RA.el || (RA.el = new Audio());
+      a.onplaying = playing; a.onwaiting = function () { if (RA.st === mine) raSet('loading'); }; a.onerror = fail;
+      a.src = st.url;
+      var pr = a.play(); if (pr && pr.catch) pr.catch(function () { });
+    }
+    // Pas de son au bout de 20 s : radio injoignable.
+    setTimeout(function () { if (RA.st === mine && RA.state === 'loading') fail(); }, 20000);
+  }
+  function radioFav(st) { var f = load(pk('radioFavs'), {}) || {}; return !!f[st.id]; }
+  function radioToggleFav(st) {
+    var f = load(pk('radioFavs'), {}) || {};
+    if (f[st.id]) delete f[st.id]; else f[st.id] = Object.assign({ at: Date.now() }, st);
+    save(pk('radioFavs'), f);
+    return !!f[st.id];
+  }
+  var RCATS = [['__fav', '★ Mes radios'], ['__recent', 'Écoutées récemment'], ['FR', 'France'], ['SN', 'Sénégal'],
+    ['__afr', 'Afrique francophone'], ['BE', 'Belgique'], ['CH', 'Suisse'], ['CA', 'Canada'], ['__top', 'Top mondial'], ['__search', 'Rechercher une radio']];
+  var AFRIQUE = ['CI', 'CM', 'ML', 'BF', 'GN', 'BJ', 'TG', 'CD', 'CG', 'GA', 'NE', 'MG'];
+  function radioList(key) {
+    if (key === '__fav') return Promise.resolve(sorted(load(pk('radioFavs'), {}) || {}));
+    if (key === '__recent') return Promise.resolve(load(pk('radioRecent'), []) || []);
+    if (key === '__afr') return RADIO.countries(AFRIQUE);
+    if (key === '__top') return RADIO.top();
+    return RADIO.country(key);
+  }
+  SCREENS.radio = function () {
+    var catBox = el('div', { cls: 'cats vs vlist' }), stBox = el('div', { cls: 'chs vs vlist' }), pv = el('div', { cls: 'preview lpanel rprev' });
+    var head = el('div', { cls: 'lph', text: 'Radios' }), shownKey = null, loadT = null, stations = [], shown = null;
+    function sub(st) { return [st.tags.join(' · '), st.cc && st.cc !== shownKey ? st.cc : ''].filter(Boolean).join('  ·  '); }
+    // Logo de la radio s'il se charge (beaucoup de logos de l'annuaire sont absents ou cassés), sinon son initiale.
+    function logo(st, cls) {
+      var d = el('div', { cls: cls, text: st.name.charAt(0).toUpperCase() });
+      if (st.logo) { var im = new Image(); im.onload = function () { if (im.naturalWidth > 8) { d.textContent = ''; d.style.backgroundImage = 'url("' + safeUrl(st.logo) + '")'; } }; im.src = safeUrl(st.logo); }
+      return d;
+    }
+    function preview(st) {
+      shown = st;
+      pv.innerHTML = '';
+      var on = RA.st && RA.st.id === st.id, live = on && RA.state === 'on';
+      var star = fbtn('', 'star', 'rfav', null);
+      function paint(v) { star.classList.toggle('inlist', v); star.firstChild.innerHTML = FICONS[v ? 'starOn' : 'star']; star.lastChild.textContent = v ? 'Retirer de Mes radios' : 'Ajouter à Mes radios'; }
+      paint(radioFav(st));
+      star._ok = function () { paint(radioToggleFav(st)); drawList(); };
+      var tech = [st.country || st.cc, st.codec, st.br ? st.br + ' kbit/s' : ''].filter(Boolean).join('  ·  ');
+      add(pv, [el('div', { cls: 'pvis' }, logo(st, 'plogo rlogo'), el('span', { cls: 'tag' + (live ? ' onair' : ''), text: live ? 'EN ÉCOUTE' : on && RA.state === 'loading' ? 'CONNEXION…' : 'RADIO' })),
+        el('div', { cls: 'kicker', text: tech }), el('div', { cls: 'now', text: st.name }),
+        st.tags.length ? el('div', { cls: 'next', text: st.tags.join(' · ') }) : null,
+        on && RA.state === 'error' ? el('p', { cls: 'err', text: RA.msg }) : null,
+        el('div', { cls: 'pacts' }, fbtn(on && RA.state !== 'error' ? 'Arrêter' : 'Écouter', on && RA.state !== 'error' ? 'stop' : 'play', 'rplay', function () { toggle1(st); }, true)),
+        el('div', { cls: 'pacts' }, star)]);
+    }
+    function toggle1(st) { if (RA.st && RA.st.id === st.id && RA.state !== 'error') radioStop(); else radioPlay(st); }
+    function drawList(keepFocus) {
+      var keep = cur && stBox.contains(cur) ? cur.getAttribute('data-k') : null, inp = stBox.querySelector('.rsearch');
+      Array.prototype.slice.call(stBox.querySelectorAll('.ch, .empty')).forEach(function (x) { x.parentNode.removeChild(x); });
+      stations.forEach(function (st, i) {
+        var playing = RA.st && RA.st.id === st.id && RA.state !== 'error';
+        add(stBox, el('div', { cls: 'ch f rst' + (playing ? ' playing' : ''), 'data-k': 'r' + st.id, ok: function () { toggle1(st); }, onfocus: function () { preview(st); } },
+          el('div', { cls: 'num', text: String(i + 1) }), logo(st, 'logo'),
+          el('div', { style: 'min-width:0' }, el('div', { cls: 'cn', text: st.name }), el('div', { cls: 'cnow', text: sub(st) })),
+          playing ? el('div', { cls: 'eq' + (RA.state === 'loading' ? ' wait' : '') }, el('i'), el('i'), el('i')) : radioFav(st) ? el('div', { cls: 'star', text: '★' }) : null));
+      });
+      if (!stations.length && !(inp && !inp.value.trim())) add(stBox, el('p', { cls: 'empty', text: shownKey === '__fav' ? 'Aucune radio. Sur une radio : « Ajouter à Mes radios ».' : shownKey === '__recent' ? 'Aucune radio écoutée pour l\'instant.' : 'Aucune radio ici.' }));
+      if (keep && keepFocus !== false) { var k = stBox.querySelector('[data-k="' + keep + '"]'); if (k) setFocus(k, true); }
+    }
+    function pick(key, row) {
+      Array.prototype.forEach.call(catBox.querySelectorAll('.cat'), function (c) { c.classList.toggle('on', c === row); });
+      if (shownKey === key) return;
+      shownKey = key; save('radioKey', key);
+      stations = []; stBox.innerHTML = '';
+      var label = row.lastChild.textContent.replace(/^★\s*/, '');
+      head.textContent = label;
+      if (key === '__search') {
+        var q = el('input', { cls: 'inp f rsearch', type: 'search', placeholder: 'Nom de la radio (OK pour écrire)', 'data-k': 'rq', value: load('radioQ', '') || '' });
+        q._ok = function () { q.focus(); };
+        q._done = function () {
+          var v = q.value.trim(); save('radioQ', v);
+          if (v.length < 2) { stations = []; drawList(); return; }
+          head.textContent = 'Recherche…';
+          RADIO.search(v).then(function (l) { if (shownKey !== key) return; stations = l; head.textContent = label + '  ·  ' + l.length; drawList(); if (l[0]) preview(l[0]); })
+            .catch(function (e) { if (shownKey !== key) return; head.textContent = label; stations = []; drawList(); add(stBox, el('p', { cls: 'err', text: e.message })); });
+        };
+        add(stBox, q);
+        if (q.value) q._done();
+        return;
+      }
+      add(stBox, el('div', { cls: 'loading', text: 'Chargement…' }));
+      radioList(key).then(function (l) {
+        if (shownKey !== key) return;
+        stBox.innerHTML = ''; stations = l;
+        head.textContent = label + (l.length ? '  ·  ' + l.length : '');
+        drawList(); if (l[0]) preview(l[0]); else { pv.innerHTML = ''; }
+      }).catch(function (e) { if (shownKey !== key) return; stBox.innerHTML = ''; add(stBox, el('p', { cls: 'err', text: e.message })); });
+    }
+    RCATS.forEach(function (c) {
+      if (c[0] === '__fav' && !Object.keys(load(pk('radioFavs'), {}) || {}).length) return;
+      if (c[0] === '__recent' && !(load(pk('radioRecent'), []) || []).length) return;
+      var row = el('div', { cls: 'cat f', 'data-k': 'rc' + c[0] }, el('span', { cls: 'cnt' }), c[1]);
+      row._focus = function () { clearTimeout(loadT); loadT = setTimeout(function () { pick(c[0], row); }, 400); };
+      row._ok = function () { pick(c[0], row); setTimeout(function () { var f = stBox.querySelector('.f'); if (f) setFocus(f); }, 60); };
+      add(catBox, row);
+    });
+    // Mise à jour de la liste et de l'aperçu quand la radio démarre, s'arrête ou ne répond pas.
+    RA.onChange = function () {
+      if (!stBox.isConnected) { RA.onChange = null; return; }
+      drawList();
+      if (shown) { var f = cur && pv.contains(cur) ? cur.getAttribute('data-k') : null; preview(shown); if (f) { var e = pv.querySelector('[data-k="' + f + '"]'); if (e) setFocus(e, true); } }
+    };
+    var want = load('radioKey', null), first = (want && catBox.querySelector('[data-k="rc' + want + '"]')) || catBox.querySelector('[data-k="rcFR"]');
+    if (RA.st) first = catBox.querySelector('[data-k="rc__recent"]') || first;
+    if (first) { first.classList.add('first'); setTimeout(function () { pick(first.getAttribute('data-k').slice(2), first); }, 0); }
+    return el('div', { cls: 'scroll', style: 'padding-top:0' }, el('h1', { text: 'Radios' }), el('div', { cls: 'live radio' },
+      el('div', { cls: 'lpanel lcats' }, el('div', { cls: 'lph', text: 'Catégories' }), catBox), el('div', { cls: 'lpanel lchs' }, head, stBox), pv),
+      el('p', { cls: 'muted rnote', text: 'Annuaire libre Radio Browser. La radio continue pendant que vous naviguez ; une vidéo, la touche Stop ou « Arrêter » l\'arrêtent.' }));
   };
 
   // ---------- guide TV en grille (maintenant → +3 h 30) ----------
@@ -1905,6 +2105,10 @@
   };
 
   SCREENS.list = function () {
+    if (!TRAKT.connected()) return listScreen();
+    return Promise.race([traktSync(false, 120000), new Promise(function (r) { setTimeout(r, 4000); })]).catch(function () { }).then(listScreen);
+  };
+  function listScreen() {
     var box = el('div', { cls: 'scroll vs mylist' }), editing = false;
     var editBtn = fbtn('', 'trash', 'edit', function () { setEdit(!editing); });
     function setEdit(on) {
@@ -1953,8 +2157,252 @@
       }));
       add(box, [h, row]);
     });
+    if (TRAKT.connected()) add(box, el('p', { cls: 'muted lsync', text: 'Films et séries synchronisés avec la liste de suivi Trakt de ' + (TRAKT.user() || 'ce profil') + '.' }));
     return box;
-  };
+  }
+
+  // ---------------- Trakt : Ma liste synchronisée, historique, recommandations ----------------
+  function tkOf(ids) { return ids.tmdb ? 'tmdb' + ids.tmdb : 'trakt' + ids.trakt; }
+  function tkBody(kind, ids, extra) { var o = Object.assign({ ids: ids }, extra || {}), b = {}; b[kind === 'movie' ? 'movies' : 'shows'] = [o]; return b; }
+  function tkNotFound(r) { var n = (r && r.not_found) || {}; return (n.movies || []).length + (n.shows || []).length > 0; }
+  // Identifiants d'un titre du catalogue : TMDB (correspondance déjà faite pour les affiches), sinon recherche Trakt.
+  function traktIds(it) {
+    if (it.ids) return Promise.resolve(it.ids);
+    var kind = it.kind === 'movie' ? 'movie' : 'series';
+    var viaTmdb = TMDB.hasKey() ? TMDB.match({ kind: kind, id: it.id, name: it.name }).then(function (d) { return d ? { tmdb: d.id } : null; }) : Promise.resolve(null);
+    return viaTmdb.then(function (ids) {
+      if (ids) return ids;
+      var c = TMDB.clean(it.name);
+      return TRAKT.search(kind === 'movie' ? 'movie' : 'show', c.title, c.year).then(function (x) { return x ? (x.tmdb ? { tmdb: x.tmdb } : { trakt: x.trakt }) : null; });
+    }).catch(function () { return null; });
+  }
+  function tkRetry(e) { return !e || !e.status || e.status === 429 || e.status >= 500; }
+  function tkQueue(t, b) { var q = TRAKT.pending(); q.push({ t: t, b: b }); TRAKT.setPending(q); }
+  function traktFail(e) { if (e && e.status === 420) toast('Trakt : limite du compte gratuit atteinte (liste de suivi).', 6000); }
+  // « + Ma liste » / retrait : envoyé tout de suite à Trakt (le titre est marqué synchronisé s'il est reconnu).
+  function traktToggle(added, removed) {
+    var it = added || removed;
+    if (!TRAKT.connected() || !it || (it.kind !== 'movie' && it.kind !== 'series')) return;
+    traktIds(it).then(function (ids) {
+      if (!ids) { if (added) toast('Trakt ne reconnaît pas ce titre : ajouté sur la TV seulement.'); return; }
+      var body = tkBody(it.kind, ids);
+      return (added ? TRAKT.addWatchlist(body) : TRAKT.removeWatchlist(body)).then(function (r) {
+        if (added && !tkNotFound(r) && wlist[it.kind + it.id] === added) { added.tk = tkOf(ids); added.ids = ids; save(pk('watchlist'), wlist); }
+      }, function (e) {
+        // Retrait pas encore parvenu à Trakt : gardé, sinon la prochaine synchronisation remettrait le titre dans Ma liste.
+        if (removed && tkRetry(e)) tkQueue('rm', body);
+        throw e;
+      });
+    }).catch(traktFail);
+  }
+  // Titre Trakt → élément du catalogue (titre français via TMDB quand la clé est là, sinon titre Trakt et année).
+  function catalogMatch(idx, kind, t) {
+    var plain = function () { return available(idx, kind, { title: t.title, release_date: t.year ? String(t.year) : '' }); };
+    if (!TMDB.hasKey() || !t.ids || !t.ids.tmdb) return Promise.resolve(plain());
+    return TMDB.frTitle(kind === 'movie' ? 'movie' : 'tv', t.ids.tmdb).then(function (d) { return available(idx, kind, d) || plain(); }, plain);
+  }
+  function traktRecs(idx) {
+    return Promise.all([TRAKT.recommendations('movies').catch(function () { return []; }), TRAKT.recommendations('shows').catch(function () { return []; })]).then(function (r) {
+      var list = [], n = Math.max(r[0].length, r[1].length);
+      for (var i = 0; i < n; i++) { if (r[0][i]) list.push({ kind: 'movie', t: r[0][i] }); if (r[1][i]) list.push({ kind: 'series', t: r[1][i] }); }
+      return Promise.all(list.map(function (x) { return catalogMatch(idx, x.kind, x.t); })).then(function (found) {
+        var out = [], ids = {};
+        found.forEach(function (it) { if (it && !ids[it.kind + it.id] && out.length < 20) { ids[it.kind + it.id] = 1; out.push(it); } });
+        return out;
+      });
+    });
+  }
+  // « Vu » en fin de film ou d'épisode (gardé pour plus tard si la TV est hors ligne).
+  function traktWatched(o) {
+    if (!TRAKT.connected()) return;
+    var movie = o.kind === 'movie';
+    if (!movie && !(o.season >= 0 && o.num > 0)) return;
+    var at = new Date().toISOString();
+    traktIds(movie ? { kind: 'movie', id: o.id, name: o.title } : { kind: 'series', id: o.seriesId, name: o.title }).then(function (ids) {
+      if (!ids) return;
+      var body = movie ? tkBody('movie', ids, { watched_at: at }) : tkBody('series', ids, { seasons: [{ number: o.season, episodes: [{ number: o.num, watched_at: at }] }] });
+      return TRAKT.history(body).catch(function (e) { if (tkRetry(e)) tkQueue('h', body); });
+    });
+  }
+  // Synchronisation de Ma liste (films, séries) avec la liste de suivi Trakt, dans les deux sens :
+  // - titre retiré sur Trakt (marqué synchronisé ici) → retiré de Ma liste ;
+  // - titre ajouté sur la TV (non marqué) → envoyé à Trakt ;
+  // - titre de la liste Trakt présent dans l'abonnement → ajouté à Ma liste.
+  var tkSyncP = null;
+  function traktSync(force, minGapMs) {
+    if (!TRAKT.connected()) return Promise.resolve(null);
+    if (tkSyncP) return tkSyncP;
+    var last = TRAKT.syncInfo();
+    if (!force && last && Date.now() - last.at < (minGapMs || 15 * 60000)) return Promise.resolve(last);
+    var prof = activeProfile, sum = { at: Date.now(), added: 0, removed: 0, pushed: 0, history: 0 }, held = {};
+    var q = TRAKT.pending();
+    TRAKT.setPending(null);
+    tkSyncP = q.reduce(function (p, x) {
+      return p.then(function () {
+        if (!x || !x.b) return;
+        return (x.t === 'rm' ? TRAKT.removeWatchlist(x.b) : TRAKT.history(x.b)).then(function () { if (x.t === 'h') sum.history++; }, function (e) {
+          if (!tkRetry(e)) return;
+          tkQueue(x.t, x.b);
+          if (x.t === 'rm') ((x.b.movies || []).concat(x.b.shows || [])).forEach(function (o) { held[tkOf(o.ids)] = 1; });
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      return Promise.all([TRAKT.watchlist('movies'), TRAKT.watchlist('shows'), catalogIndex()]);
+    }).then(function (r) {
+      if (prof !== activeProfile) return null;
+      var idx = r[2], remote = r[0].map(function (x) { return { kind: 'movie', t: x.movie, at: x.listed_at }; })
+        .concat(r[1].map(function (x) { return { kind: 'series', t: x.show, at: x.listed_at }; })).filter(function (x) { return x.t && x.t.ids; });
+      var rk = {};
+      remote.forEach(function (x) { if (x.t.ids.tmdb) rk['tmdb' + x.t.ids.tmdb] = 1; if (x.t.ids.trakt) rk['trakt' + x.t.ids.trakt] = 1; });
+      Object.keys(wlist).forEach(function (k) { var w = wlist[k]; if (w.tk && !rk[w.tk]) { delete wlist[k]; sum.removed++; } });
+      var todo = Object.keys(wlist).map(function (k) { return wlist[k]; }).filter(function (w) { return !w.tk && (w.kind === 'movie' || w.kind === 'series'); });
+      return Promise.all(todo.map(traktIds)).then(function (idl) {
+        var body = { movies: [], shows: [] }, sent = [];
+        todo.forEach(function (w, i) { if (!idl[i]) return; (w.kind === 'movie' ? body.movies : body.shows).push({ ids: idl[i] }); sent.push({ w: w, ids: idl[i] }); });
+        if (!sent.length) return;
+        return TRAKT.addWatchlist(body).then(function (res) {
+          var nf = {};
+          (((res || {}).not_found || {}).movies || []).concat((((res || {}).not_found || {}).shows) || []).forEach(function (x) { if (x.ids) nf[tkOf(x.ids)] = 1; });
+          sent.forEach(function (s0) { if (nf[tkOf(s0.ids)]) return; s0.w.tk = tkOf(s0.ids); s0.w.ids = s0.ids; sum.pushed++; });
+        });
+      }).then(function () {
+        var mine = {};
+        Object.keys(wlist).forEach(function (k) { if (wlist[k].tk) mine[wlist[k].tk] = 1; });
+        // 200 titres au plus par synchronisation (les titres absents de l'abonnement ne coûtent ensuite plus rien : titres gardés 30 jours).
+        var missing = remote.filter(function (x) {
+          var k1 = x.t.ids.tmdb ? 'tmdb' + x.t.ids.tmdb : '', k2 = 'trakt' + x.t.ids.trakt;
+          return !(k1 && (mine[k1] || held[k1])) && !mine[k2] && !held[k2];
+        }).slice(0, 200);
+        return Promise.all(missing.map(function (x) { return catalogMatch(idx, x.kind, x.t); })).then(function (found) {
+          found.forEach(function (it, i) {
+            if (!it) return;
+            var x = missing[i], ids = x.t.ids.tmdb ? { tmdb: x.t.ids.tmdb } : { trakt: x.t.ids.trakt }, key = it.kind + it.id;
+            if (wlist[key]) { wlist[key].tk = tkOf(ids); wlist[key].ids = ids; return; }
+            wlist[key] = { kind: it.kind, id: it.id, name: TMDB.clean(it.name).title || it.name, image: it.image, at: Date.parse(x.at) || Date.now(), tk: tkOf(ids), ids: ids };
+            sum.added++;
+          });
+        });
+      }).then(function () {
+        if (prof === activeProfile) save(pk('watchlist'), wlist);
+      });
+    }).then(function () {
+      tkSyncP = null;
+      if (prof !== activeProfile) return null;
+      TRAKT.setSyncInfo(sum);
+      if (typeof updatePreview === 'function') updatePreview();
+      return sum;
+    }, function (e) { tkSyncP = null; traktFail(e); throw e; });
+    return tkSyncP;
+  }
+  function agoFr(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'à l\'instant' : m < 60 ? 'il y a ' + m + ' min' : m < 1440 ? 'il y a ' + Math.round(m / 60) + ' h' : 'il y a ' + Math.round(m / 1440) + ' j'; }
+  function syncTxt(s) {
+    if (!s) return 'Pas encore synchronisé.';
+    var parts = syncParts(s);
+    return 'Dernière synchronisation ' + agoFr(s.at) + (parts.length ? ' : ' + parts.join(', ') + '.' : ' : rien de nouveau.');
+  }
+  function syncParts(s) {
+    var parts = [];
+    if (s.added) parts.push(s.added + ' ajouté' + (s.added > 1 ? 's' : '') + ' depuis Trakt');
+    if (s.pushed) parts.push(s.pushed + ' envoyé' + (s.pushed > 1 ? 's' : '') + ' à Trakt');
+    if (s.removed) parts.push(s.removed + ' retiré' + (s.removed > 1 ? 's' : ''));
+    if (s.history) parts.push(s.history + ' visionnage' + (s.history > 1 ? 's' : '') + ' envoyé' + (s.history > 1 ? 's' : ''));
+    return parts;
+  }
+
+  // Connexion d'un profil : code à saisir sur trakt.tv/activate (QR code vers la page), vérifié toutes les 5 s.
+  function traktConnect(done) {
+    var prev = cur, closeBtn = el('div', { cls: 'btn', 'data-k': 'tkclose', text: 'Fermer' });
+    var qr = el('div', { cls: 'qrbox off' }, el('div', { cls: 'qrwait', text: '…' }));
+    var info = el('div', { cls: 'ph-info' }), msg = el('p', { cls: 'ph-msg muted', text: 'Demande d\'un code à Trakt…' });
+    var ov = el('div', { cls: 'more-ov ph-ov' }, el('div', { cls: 'ph-box' }, el('div', { cls: 'kicker', text: 'Trakt' }),
+      el('h2', { text: 'Connecter ce profil à Trakt' }), el('div', { cls: 'phone prow' }, qr, el('div', { cls: 'ph-txt' }, info, msg)), el('div', { cls: 'ph-acts' }, closeBtn)));
+    var timer = null, over = false;
+    if (cur) cur.classList.remove('focus');
+    closeBtn.classList.add('focus');
+    $('#shell').appendChild(ov);
+    var m = modal = { box: null, key: function (k) {
+      if (k === K.BACK || k === K.ESC || k === K.BKSP || k === K.ENTER) m.close(true);
+    }, close: function (restore) {
+      over = true; clearTimeout(timer);
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      if (modal === m) modal = null;
+      if (restore) setFocus(prev && prev.isConnected ? prev : focusables()[0]);
+    } };
+    TRAKT.start().then(function (d) {
+      if (over) return;
+      var end = Date.now() + d.expiresIn * 1000, wait = d.interval * 1000;
+      needQr(function () { if (over) return; qr.innerHTML = ''; qr.classList.remove('off'); qr.appendChild(qrCanvas(d.url)); });
+      add(info, [
+        el('div', { cls: 'ph-step' }, el('b', { text: '1' }), el('div', {}, 'Scannez le QR code avec le téléphone, ou ouvrez sur un ordinateur\u00a0:', el('span', { cls: 'ph-url', text: d.url.replace(/^https?:\/\//, '') }))),
+        el('div', { cls: 'ph-step' }, el('b', { text: '2' }), 'Connectez-vous à Trakt, puis saisissez ce code :'),
+        el('div', { cls: 'tk-code', text: d.code }),
+        el('p', { cls: 'ph-note', text: 'ADI TV reçoit l\'accès à votre liste de suivi et à votre historique Trakt, pour ce profil seulement. Votre mot de passe Trakt n\'est jamais saisi sur la TV.' })]);
+      msg.textContent = 'En attente de la validation sur Trakt…';
+      function tick() {
+        if (over) return;
+        var left = Math.round((end - Date.now()) / 1000);
+        if (left <= 0) { msg.className = 'ph-msg err'; msg.textContent = 'Code expiré. Fermez et recommencez.'; return; }
+        msg.className = 'ph-msg muted'; msg.textContent = 'En attente de la validation sur Trakt… (code valable ' + Math.ceil(left / 60) + ' min)';
+        TRAKT.poll(d.device).then(function (r) {
+          if (over) return;
+          if (r === 'slow') wait += 1000;
+          if (r === 'pending' || r === 'slow') { timer = setTimeout(tick, wait); return; }
+          m.close(false);
+          toast('Profil connecté à Trakt' + (TRAKT.user() ? ' : ' + TRAKT.user() : '') + '. Synchronisation de Ma liste…', 5000);
+          traktSync(true).then(function (s) { if (s) toast('Ma liste synchronisée avec Trakt' + (syncParts(s).length ? ' : ' + syncParts(s).join(', ') : '') + '.', 5000); }).catch(function (e) { toast('Trakt : ' + e.message, 6000); });
+          done();
+        }, function (e) {
+          if (over) return;
+          if (!e.status) { timer = setTimeout(tick, wait * 2); return; } // réseau : on réessaie
+          msg.className = 'ph-msg err'; msg.textContent = e.message;
+        });
+      }
+      timer = setTimeout(tick, wait);
+    }).catch(function (e) { if (over) return; qr.innerHTML = ''; add(qr, el('div', { cls: 'qrwait', text: '!' })); msg.className = 'ph-msg err'; msg.textContent = e.message; });
+  }
+
+  function traktPanel() {
+    var a = TRAKT.app() || {}, prof = profiles.filter(function (x) { return x.id === activeProfile; })[0] || profiles[0];
+    var id = el('input', { cls: 'inp f', type: 'text', placeholder: 'Client ID de votre application Trakt', value: a.id || '', 'data-k': 'tkid' });
+    var sec = el('input', { cls: 'inp f', type: 'password', placeholder: 'Client Secret', value: a.secret || '', 'data-k': 'tksecret', style: 'margin-top:14px' });
+    id._ok = function () { id.focus(); }; sec._ok = function () { sec.focus(); };
+    var appMsg = el('p', { cls: a.id ? 'ok' : 'muted', text: a.id ? 'Application Trakt enregistrée.' : 'Pas encore d\'application Trakt.' });
+    var saveBtn = el('div', { cls: 'btn f', 'data-k': 'tksave', text: 'Enregistrer', ok: function () {
+      var v1 = id.value.trim(), v2 = sec.value.trim();
+      if (!v1 && !v2) { TRAKT.disconnect(); save('traktApp', null); render(); toast('Application Trakt effacée'); return; }
+      if (!/^[A-Za-z0-9_-]{20,128}$/.test(v1) || !/^[A-Za-z0-9_-]{20,128}$/.test(v2)) { appMsg.className = 'err'; appMsg.textContent = 'Collez le Client ID et le Client Secret complets de votre application Trakt (64 caractères chacun).'; return; }
+      var changed = v1 !== a.id || v2 !== a.secret;
+      save('traktApp', { id: v1, secret: v2 });
+      if (changed) TRAKT.clearMemo();
+      toast('Application Trakt enregistrée'); render();
+    } });
+    var ph2 = phoneBtn('traktApp', function (v) { id.value = (v.clientid || '').trim(); sec.value = (v.secret || '').trim(); setFocus(saveBtn); saveBtn._ok(); });
+    var acts = [], status;
+    if (!TRAKT.hasApp()) status = el('p', { cls: 'muted', text: 'Étape 1 : enregistrez votre application Trakt ci-dessous. Étape 2 : connectez chaque profil.' });
+    else if (!TRAKT.connected()) {
+      status = el('p', { cls: 'muted', text: 'Profil « ' + prof.name + ' » : pas connecté à Trakt.' });
+      acts.push(el('div', { cls: 'btn primary f', 'data-k': 'tkconnect', text: 'Connecter ce profil à Trakt', ok: function () { traktConnect(function () { render(); }); } }));
+    } else {
+      var syncMsg = el('p', { cls: 'muted', text: syncTxt(TRAKT.syncInfo()) });
+      status = el('div', {}, el('p', { cls: 'ok', text: 'Profil « ' + prof.name + ' » connecté à Trakt' + (TRAKT.user() ? ' : ' + TRAKT.user() : '') + '.' }), syncMsg);
+      acts.push(el('div', { cls: 'btn f', 'data-k': 'tksync', text: '↻  Synchroniser maintenant', ok: function () {
+        syncMsg.className = 'muted'; syncMsg.textContent = 'Synchronisation…';
+        traktSync(true).then(function (s) { syncMsg.textContent = syncTxt(s); }).catch(function (e) { syncMsg.className = 'err'; syncMsg.textContent = e.message; });
+      } }));
+      acts.push(el('div', { cls: 'btn f', 'data-k': 'tkoff', text: 'Déconnecter ce profil', ok: function () {
+        TRAKT.disconnect();
+        Object.keys(wlist).forEach(function (k) { delete wlist[k].tk; delete wlist[k].ids; });
+        save(pk('watchlist'), wlist);
+        toast('Profil déconnecté de Trakt (Ma liste reste sur la TV)'); render();
+      } }));
+    }
+    return el('div', { cls: 'panel' }, el('h2', { text: 'Trakt : Ma liste, historique, suggestions', style: 'margin-top:0' }), status,
+      acts.length ? el('div', { cls: 'sacts' }, acts) : null,
+      el('p', { cls: 'muted', text: 'Une fois connecté : Ma liste (films, séries) suit votre liste de suivi Trakt dans les deux sens, les films et épisodes regardés jusqu\'au bout sont marqués « vus » sur Trakt, et l\'accueil propose « Recommandé pour vous sur Trakt » (titres présents dans votre abonnement). Chaque profil relie son propre compte.' }),
+      el('div', { cls: 'field', text: 'Application Trakt (à créer une seule fois, gratuit)' }), id, sec,
+      el('div', { style: 'margin-top:18px' }, saveBtn, ph2), appMsg,
+      el('p', { cls: 'muted', text: 'Sur trakt.tv/oauth/applications : « New application », nom « ADI TV », Redirect URI : urn:ietf:wg:oauth:2.0:oob, puis « Save app ». Copiez le Client ID et le Client Secret (le plus simple : « Depuis mon téléphone »). Ces clés restent sur la TV.' }));
+  }
 
   function footPanel() {
     function keyField(store, ph, test, label) {
@@ -2048,6 +2496,24 @@
     return el('div', { cls: 'panel' }, el('h2', { text: 'Affiches et informations (TMDB)', style: 'margin-top:0' }), inp, el('div', { style: 'margin-top:18px' }, btn, ph2), msg);
   }
 
+  function omdbPanel() {
+    var k = load('omdbKey', '') || '';
+    var inp = el('input', { cls: 'inp f', type: 'text', placeholder: 'Clé OMDb (reçue par e-mail)', value: k, 'data-k': 'omdb' });
+    inp._ok = function () { inp.focus(); };
+    var msg = el('p', { cls: k ? 'ok' : 'muted', text: k ? 'Clé enregistrée : notes IMDb, Rotten Tomatoes et Metacritic sur les fiches.' : 'Pas de clé.' });
+    var btn = el('div', { cls: 'btn f', text: 'Enregistrer et tester', ok: function () {
+      var v = inp.value.trim();
+      if (!v) { save('omdbKey', null); OMDB.clearCache(); msg.className = 'muted'; msg.textContent = 'Clé effacée : les fiches affichent la note TMDB.'; return; }
+      msg.className = 'muted'; msg.textContent = 'Test auprès d\'OMDb…';
+      OMDB.test(v).then(function () { save('omdbKey', v); OMDB.clearCache(); msg.className = 'ok'; msg.textContent = 'Clé valide et enregistrée : les notes apparaissent sur les fiches.'; })
+        .catch(function (e) { msg.className = 'err'; msg.textContent = e.message; });
+    } });
+    var ph2 = phoneBtn('omdbKey', function (v) { inp.value = (v.value || '').trim(); setFocus(btn); btn._ok(); });
+    return el('div', { cls: 'panel' }, el('h2', { text: 'Notes IMDb, Rotten Tomatoes, Metacritic (OMDb)', style: 'margin-top:0' }), inp,
+      el('div', { style: 'margin-top:18px' }, btn, ph2), msg,
+      el('p', { cls: 'muted', text: 'Gratuit : omdbapi.com → API Key → FREE (1 000 requêtes par jour, largement assez : chaque note est gardée 14 jours sur la TV). La clé arrive par e-mail ; cliquez d\'abord sur le lien d\'activation. Seul l\'identifiant IMDb ou le titre du film est envoyé à OMDb.' }));
+  }
+
   SCREENS.settings = function () {
     return api({}, 10).catch(function (e) { return { error: e.message }; }).then(function (r) {
       var u = r.user_info || {}, exp = num(u.exp_date), now = Date.now() / 1000, health, color;
@@ -2075,6 +2541,8 @@
         { id: 'start', label: 'Démarrage', node: startPanel() },
         { id: 'look', label: 'Thème et confort', node: comfortPanel() },
         { id: 'tmdb', label: 'Affiches (TMDB)', node: tmdbPanel() },
+        { id: 'omdb', label: 'Notes (OMDb)', node: omdbPanel() },
+        { id: 'trakt', label: 'Trakt', node: traktPanel() },
         { id: 'foot', label: 'FootAdi', node: footPanel() },
         { id: 'mpx', label: 'Multiplex', node: mpxPanel() }
       ]));
@@ -2202,6 +2670,7 @@
   }
   var engine = {
     open: function (url, startMs, live, onErr, rect, opts) {
+      radioStop();
       this.close();
       rect = rect || [0, 0, 1920, 1080]; opts = opts || {};
       document.body.classList.add('playing');
@@ -2384,7 +2853,9 @@
   function saveNow() {
     if (!P || P.live || !P.o || P.trailer) return;
     var o = P.o;
-    setProgress({ key: P.key, kind: o.kind, id: o.id, ext: o.ext, title: o.title, subtitle: o.subtitle || '', image: o.image || '', seriesId: o.seriesId || '', pos: P.pos || 0, dur: P.dur || 0, queue: null });
+    setProgress({ key: P.key, kind: o.kind, id: o.id, ext: o.ext, title: o.title, subtitle: o.subtitle || '', image: o.image || '', seriesId: o.seriesId || '',
+      season: o.season, num: o.num, pos: P.pos || 0, dur: P.dur || 0, queue: null });
+    if (P.dur > 0 && P.pos / P.dur > 0.95 && !P.tkSeen) { P.tkSeen = true; traktWatched(o); }
   }
   function onEnded() {
     if (!P || P.live) return;
@@ -2460,7 +2931,7 @@
     return [[40, 190, 1200, 675], [1280, 190, 600, 338]];
   }
   function startMultiplex(a, b, list) {
-    closePlayerQuiet();
+    closePlayerQuiet(); radioStop();
     M = { ch: [a, b], active: 0, focus: false, director: true, manualAt: 0, list: list, fx: [null, null], totals: [null, null], flash: [null, null], modes: mpxModes(), mi: 0 };
     M.mode = M.modes[0];
     document.body.classList.add('playing', 'mpx'); document.documentElement.classList.add('playing');
@@ -2574,7 +3045,7 @@
 
   // ---------------- profils ----------------
   function switchProfile(id) {
-    activeProfile = id; save('activeProfile', id); loadProfileData(); drawAvatar();
+    activeProfile = id; save('activeProfile', id); loadProfileData(); drawAvatar(); TRAKT.clearMemo();
     stack = []; go('home');
   }
   SCREENS.profiles = function () {
@@ -2604,7 +3075,7 @@
       add(box, el('div', { style: 'margin-bottom:12px' }, inp, p0.id === 'main' ? el('span', { cls: 'muted', text: 'profil principal' }) :
         el('div', { cls: 'btn f', text: 'Supprimer', ok: function () {
           profiles = profiles.filter(function (x) { return x.id !== p0.id; }); save('profiles', profiles);
-          ['progress', 'watchlist', 'favorites', 'lastLive'].forEach(function (k) { try { localStorage.removeItem('aditv.' + k + '~' + p0.id); } catch (e) { } });
+          ['progress', 'watchlist', 'favorites', 'lastLive', 'trakt', 'traktSync', 'traktQueue', 'radioFavs', 'radioRecent'].forEach(function (k) { try { localStorage.removeItem('aditv.' + k + '~' + p0.id); } catch (e) { } });
           if (activeProfile === p0.id) { activeProfile = 'main'; save('activeProfile', 'main'); loadProfileData(); drawAvatar(); }
           render(true);
         } })));
@@ -2669,7 +3140,7 @@
     }
     next();
     wx().then(function (v) { var e = sv.querySelector('.sv-wx'); e.innerHTML = ''; if (v && saverOn) add(e, [el('b', { text: v.ic + '  ' + v.t + '°' }), v.city + ' · ' + v.lab + ' · ' + v.min + '° / ' + v.max + '°']); });
-    var m = sv.querySelector('.sv-match'); m.textContent = '';
+    var m = sv.querySelector('.sv-match'); m.textContent = RA.st && RA.state === 'on' ? '♪  ' + RA.st.name : '';
     if (FOOT.hasKey()) FOOT.fixtures(0).then(function (fx) {
       var f = fx.filter(function (x) { return FOOT.followed(x) && !FOOT.isDone(x) && (FOOT.isLive(x) || x.kickoff > Date.now()); }).sort(function (a, b) { return a.kickoff - b.kickoff; })[0];
       if (f && saverOn) m.textContent = (FOOT.isLive(f) ? '● EN DIRECT  ' + f.home.name + ' ' + scoreTxt(f) + ' ' + f.away.name : '⚽  ' + f.home.name + ' – ' + f.away.name + '  ·  ' + hhmm(f.kickoff / 1000));
@@ -2708,6 +3179,7 @@
   setInterval(function () {
     var h = load('stillHours', 3);
     if (!stillOn && h > 0 && (P || M) && Date.now() - lastInput > h * 3600000) stillThere();
+    if (h > 0 && RA.st && !P && !M && Date.now() - lastInput > h * 3600000) { radioStop(); toast('Radio arrêtée après ' + h + ' h sans télécommande.', 8000); }
   }, 30000);
 
   // ---------------- santé de l'abonnement ----------------
@@ -2791,6 +3263,7 @@
       }
       return;
     }
+    if (RA.st && (k === K.STOP || k === K.PAUSE || k === K.PLAYPAUSE)) { ev.preventDefault(); radioStop(); toast('Radio arrêtée'); return; }
     if (k === K.LEFT || k === K.RIGHT || k === K.UP || k === K.DOWN) {
       // Touche maintenue sur une TV qui ne suit pas : les répétitions arrivées en retard sont sautées,
       // la sélection s'arrête dès qu'on relâche (au lieu de continuer sur sa lancée).
@@ -2811,6 +3284,7 @@
   document.addEventListener('visibilitychange', function () {
     // Appli en arrière-plan : la saisie depuis le téléphone est fermée (un nouveau QR code se demande au retour).
     if (document.hidden && phoneActive) phoneActive.stop('Saisie fermée pendant que l\'appli était en arrière-plan.');
+    if (document.hidden) radioStop();
     if (document.hidden && P) {
       var was = P; saveNow(); engine.close();
       document.addEventListener('visibilitychange', function again() {

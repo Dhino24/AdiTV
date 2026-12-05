@@ -297,3 +297,38 @@ html.ultra .hi-body.swap { animation-duration: 0.5s; }
 .ph-box { position: absolute; left: 50%; top: 170px; width: 1240px; margin-left: -620px; padding: 50px 60px 44px; border-radius: 28px; background: var(--s1); }
 .ph-box h2 { font-size: 42px; margin: 8px 0 28px; }
 .ph-acts { margin-top: 30px; }
+
+/* ---------- Notes OMDb (IMDb, Rotten Tomatoes, Metacritic) dans la ligne d'infos de la fiche ---------- */
+#app .fiche .frates { font-size: 25px; margin: -8px 0 22px; white-space: nowrap; }
+#app .fiche .frates .rt { display: inline-block; margin-right: 34px; }
+#app .fiche .frates b { font-weight: 600; color: var(--ftext2); margin-right: 10px; }
+#app .fiche .frates .rt > span { font-weight: 700; color: var(--ftext); }
+
+/* ---------- Trakt ---------- */
+.tk-code { font-size: 64px; font-weight: 800; letter-spacing: 10px; color: var(--ac); margin: 4px 0 18px 34px; }
+.mylist .lsync { margin-top: 34px; font-size: 22px; }
+
+/* ---------- Radios ---------- */
+/* Radio en cours : égaliseur à la place de l'icône « Radios » du menu. */
+#nav .nv .ic .eq { display: none; }
+#nav .nv.onair .ic svg { display: none; }
+#nav .nv.onair .ic .eq { display: inline-flex; width: 28px; height: 24px; margin: 3px 0 0 1px; }
+#nav .nv.onair .eq i { width: 6px; margin-right: 4px; }
+#nav .nv.onair .lb { color: var(--ac); }
+.eq { flex: none; display: inline-flex; align-items: flex-end; width: 22px; height: 20px; margin-right: 12px; }
+.eq i { display: block; width: 4px; height: 100%; margin-right: 3px; border-radius: 2px; background: var(--ac); transform-origin: 50% 100%; animation: eqb 0.9s ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay: -0.3s; } .eq i:nth-child(3) { animation-delay: -0.6s; margin-right: 0; }
+.eq.wait i { animation: none; transform: scaleY(0.3); opacity: 0.6; }
+html.noanim .eq i { animation: none; transform: scaleY(0.7); }
+@keyframes eqb { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+.live.radio .ch .eq { margin: 0 6px 0 auto; }
+.live.radio .ch.playing .cn { color: var(--ac); }
+.live.radio .logo, .rprev .rlogo { background-size: contain; background-position: center; background-repeat: no-repeat; background-color: rgba(255,255,255,0.06);
+  display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--tx2); }
+.live.radio .logo { font-size: 26px; }
+.rprev .rlogo { font-size: 96px; }
+.rprev .tag.onair { background: var(--ac); color: #06231F; }
+.rprev .now { -webkit-line-clamp: 2; }
+.live.radio .rsearch { width: 100%; margin-bottom: 14px; }
+.rnote { margin: 18px 0 0; font-size: 20px; }
+.live.radio .ch.playing.focus .cn { color: #0B6E63; }

@@ -34,8 +34,8 @@ Comme sur la Fire TV : plus besoin de taper les accès lettre par lettre à la t
   3. La TV remplit les champs et lance la connexion toute seule.
 - **Sans QR code** : sur le téléphone, ouvrez l'adresse affichée sous le QR code (par exemple `http://192.168.1.20:41234/`)
   et tapez le code à 4 chiffres affiché sur la TV.
-- **Clés TMDB et FootAdi** : Réglages → Affiches (TMDB) ou FootAdi → « Depuis mon téléphone (QR code) ». Collez la clé
-  sur le téléphone : elle arrive dans le champ et la TV la teste aussitôt.
+- **Clés TMDB, OMDb, Trakt et FootAdi** : Réglages → la rubrique concernée → « Depuis mon téléphone (QR code) ».
+  Collez la clé sur le téléphone : elle arrive dans le champ et la TV la teste aussitôt.
 - Si la connexion est refusée (mot de passe faux…), « Afficher un nouveau QR code » relance une saisie.
 - La saisie à la télécommande reste possible à tout moment.
 
@@ -45,6 +45,72 @@ extérieur.
 - Elle se ferme après l'envoi, au bout de 10 minutes, après 5 essais faux, ou quand vous quittez l'écran.
 - Les valeurs saisies ne sont enregistrées dans aucun journal.
 - La page est en HTTP simple sur le Wi-Fi de la maison : à utiliser chez vous, pas sur un Wi-Fi public.
+
+## Notes, Trakt et Radios — version 2.2.0
+
+### Notes IMDb, Rotten Tomatoes et Metacritic (OMDb)
+
+- Sur la fiche d'un film ou d'une série, une ligne de notes s'ajoute sous l'année et la durée :
+  « IMDb 7,8   Rotten Tomatoes 91 %   Metacritic 74 ». Le panneau **Détails** donne aussi le nombre de votes IMDb.
+- Sans clé OMDb, rien ne change : la fiche garde la note TMDB.
+- **Clé gratuite** :
+  1. Sur omdbapi.com, ouvrez « API Key », choisissez **FREE** et donnez votre e-mail.
+  2. Cliquez sur le **lien d'activation** reçu par e-mail.
+  3. Dans ADI TV : Réglages → **Notes (OMDb)** → « Depuis mon téléphone (QR code) », et collez la clé.
+- La formule gratuite permet 1 000 demandes par jour. C'est largement assez : chaque note est gardée 14 jours sur la
+  TV. Seul l'identifiant IMDb du titre (ou son titre et son année) est envoyé à OMDb.
+
+### Trakt : Ma liste partout, « vu », suggestions
+
+Trakt (trakt.tv) garde votre liste de films et séries à voir et ce que vous avez regardé, sur tous vos appareils.
+Une fois un profil relié à Trakt :
+- **Ma liste suit votre liste de suivi Trakt, dans les deux sens.**
+  - « + Ma liste » sur la TV ajoute le titre sur Trakt.
+  - Un titre ajouté sur Trakt (site, téléphone) arrive dans Ma liste s'il est dans votre abonnement.
+  - Un titre retiré d'un côté est retiré de l'autre.
+- **Film ou épisode regardé jusqu'au bout = marqué « vu » sur Trakt.** Si la TV est hors ligne, l'information est
+  gardée et envoyée plus tard.
+- **Accueil** : nouvelle rangée « **Recommandé pour vous sur Trakt** », avec seulement des titres de votre abonnement.
+- **Chaque profil relie son propre compte Trakt.**
+
+Mise en place (une seule fois, environ 5 minutes, depuis un ordinateur ou le téléphone) :
+1. Créez un compte gratuit sur trakt.tv.
+2. Créez l'application ADI TV :
+   1. Allez sur trakt.tv/oauth/applications et choisissez « **New application** ».
+   2. Nom : « ADI TV ».
+   3. Redirect URI : `urn:ietf:wg:oauth:2.0:oob`.
+   4. Ne cochez rien d'autre, puis « Save app ».
+3. Dans ADI TV : Réglages → **Trakt** → « Depuis mon téléphone (QR code) ». Collez le **Client ID** et le
+   **Client Secret** de l'application, puis « Envoyer à la TV ».
+4. « **Connecter ce profil à Trakt** ».
+5. La TV affiche un code de 8 caractères et un QR code vers trakt.tv/activate. Sur le téléphone, connectez-vous à
+   Trakt, tapez le code et acceptez. La TV le détecte toute seule en quelques secondes.
+
+Votre mot de passe Trakt n'est jamais saisi sur la TV. « Déconnecter ce profil » retire l'accès ; Ma liste reste sur
+la TV. Les comptes Trakt gratuits ont des limites (taille des listes). Si vous les atteignez, ADI TV affiche
+« limite du compte gratuit atteinte ».
+
+### Radios
+
+Une nouvelle icône **Radios** dans le menu du haut, entre En direct et FootAdi. L'écran a trois panneaux, comme En
+direct.
+- **Catégories** :
+  - **Mes radios** ;
+  - **Écoutées récemment** ;
+  - France, Sénégal, Afrique francophone (12 pays), Belgique, Suisse, Canada ;
+  - **Top mondial** ;
+  - **Rechercher une radio** (par son nom).
+- **OK sur une radio : elle démarre. OK encore : elle s'arrête.** L'aperçu montre le logo, le format et le débit, avec
+  *Écouter / Arrêter* et *Ajouter à Mes radios*.
+- **La radio continue pendant que vous naviguez dans ADI TV** : l'icône Radios du menu devient un petit égaliseur
+  animé. L'écran de veille affiche la radio en cours.
+- **La radio s'arrête** :
+  - quand une vidéo démarre (film, série, chaîne) ;
+  - avec la touche Stop ou Pause de la télécommande ;
+  - quand ADI TV passe en arrière-plan ;
+  - après le délai « Toujours là ? » sans toucher la télécommande.
+- L'annuaire est **Radio Browser** (radio-browser.info) : libre et gratuit, sans compte ni clé. Le son vient
+  directement de chaque radio. Une radio qui ne répond pas affiche un message ; essayez-en une autre.
 
 ## Règle d'affichage
 
@@ -103,8 +169,8 @@ durées réelles des programmes sont conservées : un film de 2 h reste plus lon
 - Bouton **Retirer des éléments** : OK sur une affiche la retire. *Terminer* ou Retour quitte ce mode.
 
 **Réglages** : deux colonnes.
-- À gauche les rubriques (Abonnement, Profils, Lecture, Démarrage, Thème et confort, Affiches TMDB, FootAdi,
-  Multiplex). À droite, la rubrique choisie.
+- À gauche les rubriques (Abonnement, Profils, Lecture, Démarrage, Thème et confort, Affiches TMDB, Notes OMDb,
+  Trakt, FootAdi, Multiplex). À droite, la rubrique choisie.
 - ▼ change de rubrique sans appuyer sur OK, ▶ entre dans la rubrique, ◀ ou Retour reviennent à la liste.
 - Les choix (Thème, Animations, Écran de veille…) sont présentés un par ligne.
 
@@ -134,5 +200,11 @@ Ces choix sont faits pour garder la fluidité et la lisibilité :
   - Si le QR code n'apparaît pas, la TV affiche « La saisie depuis le téléphone n'a pas pu démarrer sur cette TV ».
   - Si le téléphone n'arrive pas à ouvrir la page, vérifiez qu'il est sur le même Wi-Fi que la TV (pas en 4G/5G).
   - Dans ces deux cas, la saisie à la télécommande fonctionne comme avant. Merci de signaler ce que vous voyez.
+- **Notes OMDb, Trakt et Radios (2.2.0)** : testés avec des copies simulées des services OMDb, Trakt et Radio Browser
+  (l'environnement de développement ne peut pas les joindre), **pas encore avec les vrais services ni sur la
+  QE55Q65R**.
+  - Radios : sur la TV, le son passe par le lecteur natif Samsung. Les radios en MP3 et AAC devraient fonctionner ;
+    quelques flux exotiques peuvent refuser de démarrer.
+  - Merci de signaler une radio muette, une note absente ou un souci de connexion Trakt.
 - Fire TV et ADI TV Web restent en V1 pour l'instant. Une fois la V2 validée sur la Samsung, les mêmes changements
   pourront y être portés.
