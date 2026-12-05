@@ -128,3 +128,104 @@ html.glass .btn.focus { box-shadow: var(--ring); transform: scale(1.045); }
 .hi-acts { transition: opacity 0.2s; }
 .home-info.deep .hi-acts { opacity: 0; visibility: hidden; }
 #app.still .home-rows, html.noanim .home-rows, html.noanim .hi-acts { transition: none !important; }
+
+/* ================= P1 : fiches film / série ================= */
+:root { --fsurface: #111C29; --ftext2: #AAB7C5; }
+html.oled { --fsurface: #0B0F14; }
+#app .fiche { padding: 0 80px 80px; }
+#app .fiche .fmeta { color: #C6D0DA; }
+#app .fiche .btn { margin-right: 18px; }
+#app .fiche .btn.focus { transform: scale(1.045); box-shadow: var(--ring); }
+#app .fiche .btn.focus:not(.primary) { background: #2A3B50; }
+#app .fiche .fmore.focus { background: var(--s2); box-shadow: var(--ring); }
+#app .fiche .cast .pc.focus .ph { box-shadow: var(--ring); }
+#app .fiche .chip.on { border-color: rgba(45,212,191,0.7); }
+#app .fiche .fcrew { color: #DCE3EA; }
+/* Détails (en bas de fiche) */
+#app .fiche .fdet { display: flex; flex-wrap: wrap; width: 1560px; margin-top: 16px; padding: 28px 34px 10px; border-radius: 20px;
+  background: rgba(17,28,41,0.84); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05); transition: box-shadow 0.16s; }
+#app .fiche .fdet .dt { width: 25%; padding-right: 26px; margin-bottom: 22px; }
+#app .fiche .fdet .dl { font-size: 18px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--tx3); }
+#app .fiche .fdet .dv { font-size: 25px; color: var(--tx); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#app .fiche .fdet.focus { box-shadow: var(--ring); }
+html.oled #app .fiche .fdet { background: #0B0F14; }
+html.glass #app .fiche .fdet { background: rgba(24,32,46,0.62); box-shadow: inset 0 0 0 2px rgba(255,255,255,0.14); }
+html.glass #app .fiche .fdet.focus { box-shadow: 0 0 0 4px #fff; }
+/* Épisodes : panneaux, vignette 16:9, titre, durée / reprise, résumé 2 lignes ; focus = anneau blanc (pas d'agrandissement sur une ligne large). */
+.ep { width: 1560px; padding: 14px; margin-bottom: 14px; border-radius: 16px; background: rgba(17,28,41,0.82); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05);
+  transition: background-color 0.16s; }
+.ep .th { width: 288px; height: 162px; border-radius: 12px; margin-right: 28px; }
+.ep .th .bar { height: 6px; background: rgba(0,0,0,0.5); } .ep .th .bar i { background: var(--ac); }
+.ep .et { font-size: 27px; } .ep .muted { font-size: 22px; color: var(--tx2); margin-top: 6px; }
+.ep .ed { font-size: 22px; line-height: 1.4; color: #C6D0DA; margin-top: 8px; max-height: 62px; max-width: 1150px; }
+.ep.focus { background: #1B2A3B; box-shadow: var(--ring); }
+html.oled .ep { background: #0B0F14; } html.oled .ep.focus { background: #121820; }
+
+/* ================= P1 : En direct (3 panneaux) ================= */
+/* (.live sert aussi aux programmes en cours du guide : on ne vise que le conteneur de l'écran En direct.) */
+.live:not(.g-prog) { height: 836px; }
+.lpanel { display: flex; flex-direction: column; flex: none; margin-right: 24px; padding: 22px 16px 16px; border-radius: 20px; background: rgba(17,28,41,0.86);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05); }
+.lcats { width: 360px; } .lchs { width: 640px; }
+.lph { flex: none; padding: 0 12px 14px; font-size: 27px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lpanel .cats, .lpanel .chs { position: relative; flex: 1; width: auto; min-height: 0; margin: 0; overflow: hidden; }
+.cat { padding: 14px 18px; border-radius: 12px; color: #C6D0DA; font-size: 24px; margin-bottom: 4px; }
+.cat.on { color: var(--ac); background: rgba(45,212,191,0.12); }
+.cat.focus { background: #F4F7FA; color: #080D16; }
+.cat .cnt { color: var(--tx3); font-size: 20px; } .cat.on .cnt { color: var(--ac); }
+.fam-h { color: var(--tx3); }
+.ch { padding: 10px 14px; border-radius: 14px; margin-bottom: 4px; }
+.ch .num { color: var(--tx3); width: 46px; margin-right: 14px; }
+.ch .logo { width: 104px; height: 58px; background-color: rgba(255,255,255,0.06); }
+.ch .cn { font-size: 25px; }
+.ch .cnow { font-size: 20px; color: var(--tx2); margin-top: 3px; min-height: 0; }
+.ch .cnow:empty { display: none; }
+.ch.focus .cnow { color: #33475B; }
+.ch .star { color: #F6D58A; }
+.ch.focus .star { color: #B8860B; }
+/* Aperçu : visuel statique (logo sur fond sombre), programme, progression, « Ensuite », actions. */
+.preview.lpanel { flex: 1; margin-right: 0; padding: 22px 26px 22px; }
+.preview .pvis { position: relative; height: 270px; border-radius: 14px; margin-bottom: 20px;
+  background: radial-gradient(ellipse 520px 260px at 50% 40%, #1E3550 0%, #12212F 60%, #0D1823 100%); }
+.preview .plogo { position: absolute; left: 22%; right: 22%; top: 18%; bottom: 18%; width: auto; height: auto; margin: 0; background: center / contain no-repeat; }
+.preview .pvis .tag { position: absolute; left: 16px; top: 16px; }
+.preview .kicker { margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preview .time { color: #DCE3EA; font-size: 23px; font-weight: 600; }
+.preview .now { font-size: 33px; line-height: 1.2; margin: 6px 0 0; max-height: 80px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.preview .pbar { width: 100%; height: 6px; margin: 16px 0 12px; background: rgba(255,255,255,0.16); } .preview .pbar i { background: var(--ac); }
+.preview .next { color: var(--tx2); font-size: 23px; margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preview .pacts { margin-top: 18px; white-space: nowrap; }
+.preview .pacts .btn { display: inline-block; margin: 0 16px 0 0; padding: 14px 28px 14px 24px; font-size: 24px; }
+.preview .pacts .btn .bi { width: 26px; height: 26px; }
+html.oled .lpanel { background: #0B0F14; }
+html.oled .preview .pvis { background: #0E1217; }
+html.glass .lpanel { background: rgba(24,32,46,0.62); box-shadow: inset 0 0 0 2px rgba(255,255,255,0.14); }
+
+/* ================= P1 : Guide TV (durées réelles conservées) — textes plus grands ================= */
+.guide { padding: 10px 80px 0; }
+.g-rows { left: 80px; right: 80px; }
+.g-times span { color: var(--tx2); font-size: 22px; }
+.g-ch { background: rgba(17,28,41,0.9); }
+.g-ch .cn { font-size: 22px; }
+.g-prog { padding: 12px 16px; border-radius: 12px; background: rgba(17,28,41,0.9); border: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05); }
+.g-prog .gt { font-size: 23px; } .g-prog .gh { font-size: 19px; color: var(--tx2); margin-top: 5px; }
+.g-prog.live { display: block; height: 92px; background: #16304A; } /* corrige la V1 : héritait de la mise en page de l'écran En direct */
+.g-rows { top: 178px; } .g-now { top: 168px; }
+.g-head { margin-bottom: 0; } .g-times { height: 36px; }
+.g-prog.focus { background: #F4F7FA; color: #080D16; box-shadow: none; } .g-prog.focus .gh { color: #33475B; }
+.g-now { background: var(--live); }
+.g-info .it { font-size: 36px; } .g-info .id { font-size: 23px; color: var(--tx2); }
+html.oled .g-prog:not(.focus), html.oled .g-ch { background-color: #0B0F14; }
+
+/* ================= P1 : lecteur ================= */
+#osd-top { padding: 44px 80px 120px; }
+#osd-title { font-size: 48px; } #osd-sub { font-size: 26px; color: #DCE3EA; }
+#osd-bottom { padding: 140px 80px 44px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.88) 62%); }
+#osd-bar { height: 8px; } #osd-fill { background: var(--ac); }
+#osd-times { font-size: 25px; color: #DCE3EA; }
+#osd-ctl { display: flex; justify-content: center; margin-top: 22px; }
+.oc { display: flex; align-items: center; margin: 0 9px; padding: 8px 24px 8px 8px; border-radius: 40px; background: rgba(24,37,52,0.86); font-size: 23px; font-weight: 700; color: var(--tx);
+  transition: background-color 0.2s, color 0.2s, transform 0.2s; }
+.oc .kc { min-width: 46px; height: 42px; line-height: 42px; padding: 0 10px; margin-right: 12px; border-radius: 21px; background: rgba(255,255,255,0.14); text-align: center; font-size: 19px; }
+.oc.main { background: rgba(244,247,250,0.92); color: #080D16; } .oc.main .kc { background: rgba(8,13,22,0.12); }
+.oc.hit { background: #FFFFFF; color: #080D16; transform: scale(1.08); } .oc.hit .kc { background: rgba(8,13,22,0.12); }
