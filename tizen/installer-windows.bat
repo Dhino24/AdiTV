@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-rem Installe ADI TV sur la TV Samsung (mode développeur) avec Tizen Studio.
+rem Installe ADI TV V2 sur la TV Samsung (appli séparée : la V1 reste installée) (mode développeur) avec Tizen Studio.
 rem Prérequis : Tizen Studio + extensions « TV Extensions » et « Samsung Certificate Extension »,
 rem profil de certificat Samsung nommé ADITV (Certificate Manager), TV en mode développeur.
 setlocal
@@ -30,5 +30,6 @@ if not defined WGT (echo Paquet .wgt introuvable dans %~dp0ADITV & pause & exit 
 call "%TZ%\tools\ide\bin\tizen.bat" install -n "%WGT%" -s %DEV% -- "%~dp0ADITV"
 if errorlevel 1 (echo Échec de l'installation. Envoyez une photo de cette fenêtre. & pause & exit /b 1)
 echo.
-echo ADI TV est installé : sur la TV, Accueil ^> Applications ^> ADI TV.
+echo ADI TV V2 est installé : sur la TV, Accueil ^> Applications ^> ADI TV V2.
+echo La version 1 (ADI TV) reste installée à côté. Au premier lancement de la V2, reconnectez votre abonnement.
 pause

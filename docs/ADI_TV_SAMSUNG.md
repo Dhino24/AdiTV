@@ -8,6 +8,9 @@ Contenu (1.1) : look du Cube — menu à icônes, accueil avec visuel plein écr
 épisodes (épisode suivant automatique), direct avec programme en cours et favoris, recherche, Ma liste, réglages
 (santé de l'abonnement, format du direct). Accès, reprises et listes restent sur la TV.
 
+> **ADI TV V2** (2.0.0) : nouvelle interface, toutes les fonctions de la 1.8.1 conservées. Appli séparée qui s'installe
+> à côté de celle-ci (« ADI TV V2 »). Nouveautés, installation et retour à la V1 : `docs/ADI_TV_SAMSUNG_V2.md`.
+
 ## Installation (une seule fois, environ 20 minutes)
 
 Il faut le PC Windows avec **Tizen Studio**, sur le même réseau que la TV.
@@ -160,7 +163,6 @@ de la TV, puis « Enregistrer et tester ». Sans clé, l'appli fonctionne avec l
 - **Format du direct** (Réglages) : MPEG-TS par défaut ; si une chaîne ne démarre pas, ADI TV essaie seul le format
   HLS, ou choisissez HLS par défaut.
 - Chaque TV qui regarde utilise une connexion de votre abonnement.
-- Pas encore dans la version Samsung : FootAdi, profils, guide TV en grille, Multiplex.
 
 ## Mise à jour
 

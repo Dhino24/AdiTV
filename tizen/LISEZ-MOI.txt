@@ -1,5 +1,8 @@
-ADI TV pour TV Samsung (Tizen) — installation
-=============================================
+ADI TV V2 pour TV Samsung (Tizen) — installation
+================================================
+La V2 est une appli SÉPARÉE (« ADI TV V2 ») : elle s'installe à côté de la V1, qui reste
+disponible. Au premier lancement de la V2, saisissez de nouveau votre abonnement.
+Nouveautés et retour à la V1 : docs/ADI_TV_SAMSUNG_V2.md
 Guide complet avec les étapes : docs/ADI_TV_SAMSUNG.md (dépôt ADI TV)
 
 1. TV : Applications, tapez 1 2 3 4 5 avec la télécommande → Mode développeur : ACTIVÉ,
