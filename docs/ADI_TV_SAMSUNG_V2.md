@@ -8,8 +8,12 @@ existante, pas en remplaçant l'appli par le prototype.
 
 ## Installer la V2 à côté de la V1
 
-- La V2 est une **appli séparée** : « **ADI TV V2** » dans Accueil → Applications. La V1 (« ADI TV ») reste installée
-  et fonctionne comme avant.
+- La V2 est une **appli séparée** : « **ADI TV V2** » dans Accueil → Applications, reconnaissable à la **pastille
+  turquoise « V2 »** sur son icône. La V1 (« ADI TV », icône sans pastille) reste installée et fonctionne comme avant.
+- Pour savoir où vous êtes : dans la V2, les noms (Accueil, Films, Séries…) sont **toujours écrits sous les icônes du
+  menu** ; dans la V1, seul le nom de l'icône sélectionnée apparaît.
+- L'installateur de la V2 vérifie son dossier : s'il contient la V1, il s'arrête avec un message au lieu de la
+  réinstaller. Son message final est « ADI TV V2 est installé ».
 - Installation : même méthode que la V1 (`docs/ADI_TV_SAMSUNG.md`). Dans le paquet `ADITV-Samsung-V2.zip`,
   double-cliquez sur `installer-windows.bat`. Le profil de certificat **ADITV** sert aux deux versions.
 - **Au premier lancement**, saisissez de nouveau votre abonnement (serveur, identifiant, mot de passe). Chaque appli
