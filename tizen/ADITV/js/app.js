@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '1.8.1';
+  var VERSION = '2.0.0';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -156,12 +156,23 @@
     var row = e.closest('.row, .vlist');
     if (row) row._last = e;
     if (!noScroll) reveal(e);
+    heroDepth(e);
     if (isGlass()) {
       // Barre du haut : s'efface quand on descend dans le contenu, revient en remontant.
       var vs = e.closest('.vs'), top = $('#top');
       if (top) top.classList.toggle('away', !e.closest('header') && !!vs && (vs._y || 0) > 60);
     }
     if (e._focus) e._focus(e);
+  }
+  // V2 : les actions du bloc titre ne sont joignables (▲) que depuis la première rangée : plus bas, elles s'effacent
+  // et les rangées remontent d'un cran (un seul transform, rien n'est recalculé).
+  function heroDepth(e) {
+    var v = e.closest('.home-rows'), box = v && v.parentNode.querySelector('.home-info');
+    if (!box || !box.acts) return;
+    var r = e.closest('.row'), f0 = v.querySelector('.f'), deep = !r || !f0 || r !== f0.closest('.row');
+    if (deep === !!box._deep) return;
+    box._deep = deep;
+    box.classList.toggle('deep', deep); v.classList.toggle('deep', deep);
   }
   // ---------- Défilement fluide, façon Apple TV ----------
   // Rien ne « saute » : rangées et listes glissent par transform (animé par la carte graphique, sans redessiner la page).
@@ -233,13 +244,24 @@
     }
     setY(v, y);
   }
+  var navFrom = null;
+  function sibling(dir) {
+    var sib = cur;
+    do { sib = dir === 'right' ? sib.nextElementSibling : sib.previousElementSibling; } while (sib && !(sib.classList.contains('f') && visible(sib)));
+    if (sib) setFocus(sib);
+  }
   function move(dir) {
     if (!cur || !visible(cur)) { var f = focusables(); setFocus(f[0]); return; }
+    // V2 : ▼ depuis le menu du haut ramène exactement là où l'on était dans l'écran.
+    if (dir === 'down' && cur.closest('header') && navFrom && navFrom.isConnected && visible(navFrom)) { setFocus(navFrom); return; }
+    // V2 : actions du bloc titre : ◀ ▶ entre elles, ▼ vers la carte d'où l'on vient.
+    var hacts = cur.closest('.hi-acts');
+    if (hacts && (dir === 'left' || dir === 'right')) { sibling(dir); return; }
+    if (hacts && dir === 'down') { var bk = hacts.parentNode._card; if (bk && bk.isConnected && visible(bk)) { setFocus(bk); return; } }
+    var inRows = cur.closest('.home-rows');
     if ((dir === 'left' || dir === 'right') && cur.parentNode && cur.parentNode.classList.contains('row') &&
       (cur.classList.contains('card') || cur.classList.contains('topc') || cur.classList.contains('pc'))) {
-      var sib = cur;
-      do { sib = dir === 'right' ? sib.nextElementSibling : sib.previousElementSibling; } while (sib && !(sib.classList.contains('f') && visible(sib)));
-      if (sib) setFocus(sib);
+      sibling(dir);
       return;
     }
     var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
@@ -248,6 +270,8 @@
       if (c === cur) return;
       // ◀ ▶ restent dans l'écran : le menu du haut ne s'atteint qu'avec ▲.
       if ((dir === 'left' || dir === 'right') && !inHeader && c.closest('header')) return;
+      // Actions du bloc titre : atteintes seulement depuis la rangée du haut (règle plus bas), jamais en biais.
+      if (c.closest('.hi-acts') && !inHeader) return;
       var b = c.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;
       var p, s;
       if (dir === 'right') { if (b.left < a.right - 8) return; p = b.left - a.right; s = (b.bottom > a.top && b.top < a.bottom) ? 0 : Math.abs(by - ay); if (s > 500) return; }
@@ -261,8 +285,19 @@
       var row = best.closest('.row');
       if (row && row._last && visible(row._last) && !row.contains(cur)) best = row._last;
     }
+    // ▲ depuis la première rangée : les actions du bloc titre (première action), avant le menu.
+    if (dir === 'up' && inRows && (!best || !inRows.contains(best))) {
+      var ha = inRows.parentNode.querySelector('.home-info:not(.deep) .hi-acts .f:not(.hidden)');
+      if (ha && visible(ha)) best = ha;
+    }
+    // ▼ depuis le menu (sans position mémorisée) sur un écran à bloc titre : ses actions d'abord.
+    if (dir === 'down' && inHeader && best && best.closest('.home-rows')) {
+      var hb = app.querySelector('.hi-acts .f:not(.hidden)');
+      if (hb && visible(hb)) best = hb;
+    }
     // En remontant vers le menu du haut : on arrive sur l'onglet de l'écran affiché (comme sur Apple TV).
     if (best && dir === 'up' && !inHeader && best.classList.contains('nv')) { var sel = document.querySelector('.nv.sel'); if (sel && visible(sel)) best = sel; }
+    if (best && !inHeader && best.closest('header')) navFrom = cur;
     if (best) setFocus(best);
   }
 
@@ -302,10 +337,10 @@
   function settle(v) {
     if (!v.isConnected) return;
     lateFocus();
-    if (!cur || !v.contains(cur)) return;
+    if (!cur || !(v.contains(cur) || cur.closest('.hi-acts'))) return;
     var first = autoF && autoF.id === renderId && autoF.n === navMoves && cur === autoF.el ? v.querySelector('.f') : null;
     app.classList.add('still');
-    if (first && first !== cur) { setFocus(first); autoF.el = first; } else reveal(cur);
+    if (first && first !== cur) { setFocus(first); autoF.el = first; } else { reveal(cur); heroDepth(cur); }
     void app.offsetHeight;
     app.classList.remove('still');
   }
@@ -332,7 +367,8 @@
       show(nodes);
       var want = restoring && s.focusPath ? app.querySelector('[data-k="' + s.focusPath + '"]') : null;
       app.classList.add('still'); // retour sur un écran : rangées remises en place d'un coup, sans glisser
-      setFocus(want || app.querySelector('.f.first') || (topNav[s.name] ? app.querySelector('.f') : null) || focusables()[0]);
+      // Écrans à bloc titre : l'arrivée se fait sur la première rangée (reprise en priorité), pas sur les actions.
+      setFocus(want || app.querySelector('.f.first') || (topNav[s.name] ? app.querySelector('.home-rows .f') || app.querySelector('.f') : null) || focusables()[0]);
       void app.offsetHeight;
       app.classList.remove('still');
       enterAnim();
@@ -453,33 +489,106 @@
     var c = TMDB.cached(it);
     if (c) apply(c); else TMDB.match(it).then(apply);
   }
-  // Panneau d'informations de l'accueil / des catalogues (titre ou logo, année, genre, note, résumé).
+  // V2 : bloc titre de l'accueil et de Films / Séries : surtitre, titre ou logo, infos, résumé (2 lignes),
+  // puis trois actions sur l'élément choisi. Les actions restent à la même place (mêmes éléments) : seul leur texte change.
+  // box.show(it, extra)        : film ou série (habillage TMDB) ;
+  // box.show(it, extra, spec)  : spec.title → autre élément (chaîne) : spec = { kicker, title, meta: [nœuds], plot, acts, late(body, still) } ;
+  //                              sans spec.title → habillage TMDB de it, actions de spec.acts (reprise).
+  // spec.acts : liste ou fonction (recalculée après Ma liste / Favori).
   function infoPanel() {
-    var box = el('div', { cls: 'home-info' }), cur0 = null;
-    box.show = function (it, extra) {
+    var box = el('div', { cls: 'home-info' }), body = el('div', { cls: 'hi-body' }), acts = el('div', { cls: 'hi-acts' }), cur0 = null;
+    var btns = [0, 1, 2].map(function (i) {
+      var b = el('div', { cls: 'btn f hidden', 'data-k': 'ha' + i }, el('span', { cls: 'bi' }), el('span', { cls: 'bl' }));
+      b._ok = function () { if (b._act) b._act(); };
+      return b;
+    });
+    add(acts, btns);
+    add(box, [body, acts]);
+    box.acts = acts;
+    function setActs(list) {
+      list = (list || []).filter(Boolean);
+      btns.forEach(function (b, i) {
+        var a = list[i];
+        b.classList.toggle('hidden', !a);
+        if (!a) { if (cur === b) setFocus(btns[0]); return; }
+        b.classList.toggle('primary', !!a.primary);
+        b.classList.toggle('inlist', !!a.on);
+        b.firstChild.innerHTML = FICONS[a.icon] || '';
+        b.lastChild.textContent = a.label;
+        b._act = a.ok;
+      });
+    }
+    box.show = function (it, extra, spec) {
       cur0 = it;
+      // Carte d'où l'on vient : ▼ depuis les actions y revient.
+      if (cur && !acts.contains(cur)) box._card = cur;
       clearTimeout(box._t);
       var t0 = Date.now(), quick = t0 - (box._at || 0) < 260;
       box._at = t0;
       // Le glissement part d'abord ; le texte suit dès que la sélection se pose (tout de suite à l'arrivée sur l'écran).
-      if (!box.isConnected || !box.firstChild) run();
+      if (!box.isConnected || !body.firstChild) run();
       else box._t = setTimeout(function () { if (cur0 === it) run(); }, quick ? 170 : 90);
-      function run() {
-      var draw = function (d) {
-        if (cur0 !== it) return;
-        box.innerHTML = '';
-        if (!document.documentElement.classList.contains('noanim')) { box.classList.remove('swap'); void box.offsetWidth; box.classList.add('swap'); }
-        if (d && d.l) add(box, el('img', { cls: 'logo', src: TMDB.img(d.l, 'w500') }));
-        else add(box, el('h1', { text: d && d.title ? d.title : TMDB.clean(it.name).title }));
-        var meta = [d && d.y || it.year, d && d.g, d && d.d ? Math.floor(d.d / 60) + ' h ' + (d.d % 60 < 10 ? '0' : '') + (d.d % 60) : '', d && d.r ? '★ ' + d.r.toFixed(1) : ''].filter(Boolean).join('  ·  ');
-        add(box, el('div', { cls: 'meta' }, extra ? el('b', { text: extra + (meta ? '   ' : '') }) : null, meta));
-        if (d && d.o) add(box, el('div', { cls: 'plot', text: d.o }));
-        setBackdrop(d && d.b ? TMDB.img(d.b, 'w1280') : null);
-      };
-      var c = (it.kind === 'movie' || it.kind === 'series') ? TMDB.cached(it) : null;
-      draw(c);
-      if (!c && TMDB.hasKey() && (it.kind === 'movie' || it.kind === 'series')) TMDB.match(it).then(draw);
+      function swap() {
+        body.innerHTML = '';
+        if (!document.documentElement.classList.contains('noanim')) { body.classList.remove('swap'); void body.offsetWidth; body.classList.add('swap'); }
       }
+      function run() {
+        var mk = spec && spec.acts ? (typeof spec.acts === 'function' ? spec.acts : function () { return spec.acts; }) : null;
+        if (spec && spec.title) {
+          swap();
+          add(body, [el('div', { cls: 'kicker', text: spec.kicker || extra || '' }), el('h1', { text: spec.title }),
+            spec.meta && spec.meta.length ? el('div', { cls: 'meta' }, spec.meta) : null, spec.plot ? el('div', { cls: 'plot', text: spec.plot }) : null]);
+          setActs(mk && mk());
+          box.redraw = function () { if (cur0 === it) setActs(mk && mk()); };
+          setBackdrop(spec.bd || null);
+          if (spec.late) spec.late(body, function () { return cur0 === it; });
+          return;
+        }
+        var draw = function (d) {
+          if (cur0 !== it) return;
+          swap();
+          var kind = it.kind === 'movie' ? 'Film' : 'Série';
+          add(body, el('div', { cls: 'kicker', text: extra && extra !== kind ? extra + '  ·  ' + kind : kind }));
+          if (d && d.l) add(body, el('img', { cls: 'logo', src: TMDB.img(d.l, 'w500') }));
+          else add(body, el('h1', { text: d && d.title ? d.title : TMDB.clean(it.name).title }));
+          var meta = [d && d.y || it.year, d && d.g, d && d.d ? durFr(d.d) : '', d && d.r ? '★ ' + d.r.toFixed(1).replace('.', ',') : ''].filter(Boolean);
+          if (meta.length) add(body, el('div', { cls: 'meta' }, meta.map(function (m) { return el('span', { text: m }); })));
+          if (d && d.o) add(body, el('div', { cls: 'plot', text: d.o }));
+          var acts0 = function () { return mk ? mk() : vodActs(it, d); };
+          setActs(acts0());
+          box.redraw = function () { if (cur0 === it) setActs(acts0()); };
+          setBackdrop(d && d.b ? TMDB.img(d.b, 'w1280') : null);
+        };
+        var c = (it.kind === 'movie' || it.kind === 'series') ? TMDB.cached(it) : null;
+        draw(c);
+        if (!c && TMDB.hasKey() && (it.kind === 'movie' || it.kind === 'series')) TMDB.match(it).then(draw);
+      }
+    };
+    // Actions d'un film ou d'une série : lecture directe (ou reprise), Ma liste, bande-annonce (sinon la fiche).
+    function vodActs(it, d) {
+      var mv = it.kind === 'movie', name = d && d.title || TMDB.clean(it.name).title, a = [];
+      if (mv) {
+        var p = progress['movie:' + it.id];
+        a.push({ label: p ? 'Reprendre' : 'Regarder', icon: 'play', primary: true, ok: function () {
+          playVod({ key: 'movie:' + it.id, kind: 'movie', id: it.id, ext: it.ext || 'mp4', title: name, image: it.image }, p ? p.pos : 0); } });
+      } else {
+        var last = resumeList().filter(function (r) { return r.kind !== 'movie' && String(r.seriesId) === String(it.id); })[0];
+        a.push(last ? { label: 'Reprendre ' + String(last.subtitle || '').split(' · ')[0], icon: 'play', primary: true, ok: function () { playVod(last, last.pos); } }
+          : { label: 'Épisodes', icon: 'play', primary: true, ok: function () { go('serie', it.id); } });
+      }
+      a.push(listAct((mv ? 'movie' : 'series') + it.id, { kind: it.kind, id: it.id, name: name, image: it.image }));
+      a.push(d && d.tr ? { label: 'Bande-annonce', icon: 'trailer', ok: function () { openTrailer(d.tr, name); } }
+        : { label: 'Fiche', icon: 'info', ok: function () { go(mv ? 'movie' : 'serie', it.id); } });
+      return a;
+    }
+    function listAct(key, val) {
+      var on = !!wlist[key];
+      return { label: on ? 'Dans Ma liste' : 'Ma liste', icon: on ? 'check' : 'plus', on: on, ok: function () { toggle(wlist, 'watchlist', key, val); if (box.redraw) box.redraw(); } };
+    }
+    box.favAct = function (c) {
+      var on = !!favs[c.id];
+      return { label: on ? 'Favori' : 'Ajouter aux favoris', icon: on ? 'starOn' : 'star', on: on, ok: function () {
+        toggle(favs, 'favorites', c.id, { kind: 'live', id: c.id, name: c.display || c.name, image: c.image }); if (box.redraw) box.redraw(); } };
     };
     return box;
   }
@@ -585,6 +694,15 @@
       el('div', { cls: 'field', text: 'Mot de passe' }), pw, el('div', { style: 'margin-top:34px' }, go1), msg);
   };
 
+  // Bloc titre d'une chaîne : programme en cours, ajouté dès que le guide répond.
+  function nowOn(c) {
+    return function (body, still) {
+      epgNow(c.id).then(function (l) {
+        var t = Date.now() / 1000, n = l.filter(function (x) { return x.s <= t && x.e > t; })[0];
+        if (n && still() && body.isConnected) add(body, el('div', { cls: 'plot' }, el('b', { text: hhmm(n.s) + ' – ' + hhmm(n.e) + '   ' }), n.t));
+      }).catch(function () { });
+    };
+  }
   SCREENS.home = function () {
     return Promise.all([recent('movie').catch(function () { return []; }), recent('series').catch(function () { return []; })]).then(function (r) {
       var movies = r[0], series = r[1], res = resumeList(), fv = sorted(favs), wl = sorted(wlist);
@@ -597,11 +715,19 @@
       place('resume', rowOf('Reprendre la lecture', res, function (p) {
         return card({ kind: 'r', id: p.key, name: p.title, image: p.image }, { land: true, progress: p.dur ? p.pos / p.dur : 0,
           sub: (p.subtitle ? p.subtitle + ' · ' : '') + 'reste ' + fmt(p.dur - p.pos), ok: function () { playVod(p, p.pos); },
-          info: { show: function () { var it = { kind: p.kind === 'movie' ? 'movie' : 'series', id: p.kind === 'movie' ? p.id : p.seriesId, name: p.title }; info.show(it, 'Reprendre'); } } });
+          info: { show: function () {
+            var mv = p.kind === 'movie', it = { kind: mv ? 'movie' : 'series', id: mv ? p.id : p.seriesId, name: p.title };
+            info.show(it, 'Reprendre' + (p.subtitle ? ' ' + String(p.subtitle).split(' · ')[0] : ''), { acts: [
+              { label: 'Reprendre', icon: 'play', primary: true, ok: function () { playVod(p, p.pos); } },
+              { label: 'Depuis le début', icon: 'restart', ok: function () { playVod(p, 0); } },
+              { label: 'Fiche', icon: 'info', ok: function () { go(mv ? 'movie' : 'serie', it.id); } }] });
+          } } });
       }));
       place('favs', rowOf('Vos chaînes favorites', fv, function (c) {
         return card({ kind: 'f', id: c.id, name: c.name, image: c.image }, { land: true, sub: 'En direct', ok: function () { playLive(c, fv, '__fav'); },
-          info: { show: function () { info.innerHTML = ''; add(info, [el('h1', { text: c.name }), el('div', { cls: 'meta' }, el('span', { cls: 'tag', text: 'EN DIRECT' }))]); setBackdrop(null); } } });
+          info: { show: function (it) { info.show(it, '', { kicker: 'Chaîne favorite', title: c.name, meta: [el('span', { cls: 'tag', text: 'EN DIRECT' })], late: nowOn(c), acts: function () { return [
+            { label: 'Regarder', icon: 'play', primary: true, ok: function () { playLive(c, fv, '__fav'); } }, info.favAct(c),
+            { label: 'Guide TV', icon: 'guide', ok: function () { go('guide', '__fav'); } }]; } }); } } });
       }));
       place('recent-movie', rowOf('Films ajoutés récemment', movies, function (m) { return card(m, { info: info, extra: 'Film' }); }));
       place('recent-series', rowOf('Séries à suivre', series, function (m) { return card(m, { info: info, extra: 'Série' }); }));
@@ -629,8 +755,10 @@
         var sp = (li.byFam.SPORT_FR || []).slice(0, 16);
         place('sport', rowOf('Sport en direct', sp, function (c) {
           return card({ kind: 'sp', id: c.id, name: c.display || c.name, image: c.image }, { land: true, sub: c.place.broadcaster, ok: function () { playLive(c, li.byFam.SPORT_FR, 'fam:SPORT_FR'); },
-            info: { show: function () { info.innerHTML = ''; add(info, [el('h1', { text: c.display || c.name }), el('div', { cls: 'meta' }, el('span', { cls: 'tag', text: 'EN DIRECT' }), '  ' + c.place.broadcaster)]); setBackdrop(null);
-              epgNow(c.id).then(function (l) { var t = Date.now() / 1000, n = l.filter(function (x) { return x.s <= t && x.e > t; })[0]; if (n && info.isConnected) add(info, el('div', { cls: 'plot', text: hhmm(n.s) + ' – ' + hhmm(n.e) + '   ' + n.t })); }); } } });
+            info: { show: function (it) { info.show(it, '', { kicker: 'Sport en direct', title: c.display || c.name, late: nowOn(c),
+              meta: [el('span', { cls: 'tag', text: 'EN DIRECT' }), c.place.broadcaster ? el('span', { text: c.place.broadcaster }) : null].filter(Boolean), acts: function () { return [
+              { label: 'Regarder', icon: 'play', primary: true, ok: function () { playLive(c, li.byFam.SPORT_FR, 'fam:SPORT_FR'); } }, info.favAct(c),
+              { label: 'Guide TV', icon: 'guide', ok: function () { go('guide', 'fam:SPORT_FR'); } }]; } }); } } });
         }));
       }).catch(function () { });
       // Calculs plus longs (catalogue complet, TMDB) : rangées ajoutées dès qu'elles sont prêtes.
@@ -794,7 +922,10 @@
     plus: svg('<path d="M12 5v14M5 12h14"/>'),
     check: svg('<path d="M5 12.5l4.6 4.5L19 7.5"/>'),
     trailer: svg('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/>'),
-    info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/>')
+    info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/>'),
+    star: svg('<path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/>'),
+    starOn: svg('<path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/>', true),
+    guide: svg('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.5h18M9 9.5v10"/>')
   };
   var PERSON = '<svg viewBox="0 0 24 24" width="54%" height="54%"><circle cx="12" cy="8.3" r="4.2" fill="currentColor"/><path d="M3.8,21 C4.6,16.4 8,14 12,14 C16,14 19.4,16.4 20.2,21 Z" fill="currentColor"/></svg>';
   function ficheParts(kind, name, plot) {

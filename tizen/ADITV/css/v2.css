@@ -1,0 +1,130 @@
+/* ================= ADI TV V2 : couche de design (chargée après style.css) =================
+   Référence : dossier « ADITV V2 Cinematic » (jetons, menu à libellés, focus, accueil compact).
+   Contraintes Tizen 5 (Chromium 63) : pas de « gap » en flex, pas d'aspect-ratio, pas de flou dynamique.
+   Règle du focus V2 : le focus est BLANC (anneau ou pilule claire) ; le turquoise marque un état (section active, choisi, en liste).
+   Pas d'ombre floue sur les éléments animés (coûteux sur la TV) : anneaux nets seulement.
+   Pour revenir au style V1 : retirer le lien vers ce fichier dans index.html (le code reste compatible). */
+:root { --bg: #080D16; --bg-rgb: 8,13,22; --s1: #111C29; --s2: #182534; --tx: #F4F7FA; --tx2: #AAB7C5; --tx3: #8697A9; --ac: #2DD4BF; --live: #FF6969;
+  --ring: 0 0 0 3px #080D16, 0 0 0 6px #F4F7FA; }
+html.oled { --bg: #000; --bg-rgb: 0,0,0; --s1: #0B0F14; --s2: #121820; --ring: 0 0 0 3px #000, 0 0 0 6px #F4F7FA; }
+html, body { background: var(--bg); }
+#shell { background: radial-gradient(ellipse 1300px 760px at 88% -8%, rgba(20,70,86,0.45), rgba(8,13,22,0) 62%),
+  radial-gradient(ellipse 900px 600px at -8% 108%, rgba(36,24,40,0.4), rgba(8,13,22,0) 60%), #080D16; }
+#bdshade {
+  background: linear-gradient(90deg, rgba(8,13,22,0.97) 0%, rgba(8,13,22,0.84) 32%, rgba(8,13,22,0.3) 66%, rgba(8,13,22,0.12) 100%),
+              linear-gradient(0deg, #080D16 0%, rgba(8,13,22,0.88) 40%, rgba(8,13,22,0) 68%),
+              linear-gradient(180deg, rgba(8,13,22,0.7) 0%, rgba(8,13,22,0) 18%); }
+.muted { color: var(--tx3); } .sub { color: var(--tx2); }
+.kicker { color: var(--ac); font-size: 21px; letter-spacing: 3px; }
+.tag { background: var(--live); color: #fff; }
+.scroll { padding: 10px 80px 80px; }
+h1 { font-size: 52px; letter-spacing: -0.5px; }
+h2 { font-size: 33px; font-weight: 700; }
+
+/* ---------- Barre du haut : logo · menu à libellés · profil et heure (zone de sécurité 80 px) ---------- */
+header { padding: 0 80px; background: linear-gradient(rgba(8,13,22,0.92) 0%, rgba(8,13,22,0.6) 62%, rgba(8,13,22,0) 100%); }
+.brand { height: 44px; margin-right: 0; }
+#nav { position: absolute; left: 50%; top: 14px; margin: 0; transform: translateX(-50%); padding: 7px; border-radius: 44px;
+  background: rgba(17,28,41,0.92); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); }
+#nav .nv { width: 118px; height: 68px; margin: 0 2px; border-radius: 34px; flex-direction: column; color: var(--tx2);
+  transition: background-color 0.16s, color 0.16s; }
+#nav .nv .ic { width: 28px; height: 28px; }
+#nav .nv .lb { display: block; position: static; transform: none; margin-top: 3px; font-size: 20px; font-weight: 600; line-height: 22px; color: inherit; text-shadow: none; }
+/* Section active : turquoise (un état) ; focus : pilule blanche (une seule sélection visible). */
+#nav .nv.sel { background: rgba(45,212,191,0.15); color: var(--ac); }
+#nav .nv.sel:after { display: none; }
+#nav .nv.focus { background: #F4F7FA; color: #080D16; transform: none; }
+#avatar { margin-left: auto; margin-right: 24px; width: 56px; height: 56px; }
+#avatar.focus { transform: scale(1.06); box-shadow: var(--ring); }
+#clock { font-size: 30px; color: #DCE3EA; }
+
+/* ---------- Boutons : pilule 40 px ; principal clair, secondaire sombre ; focus = anneau blanc détaché ---------- */
+.btn { padding: 16px 34px; border-radius: 40px; background: rgba(24,37,52,0.9); color: var(--tx); font-size: 26px; font-weight: 700;
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.08); transition: transform 0.16s, background-color 0.16s; }
+.btn.primary { background: #F4F7FA; color: #080D16; box-shadow: none; }
+.btn.focus { background: #2A3B50; color: var(--tx); transform: scale(1.045); box-shadow: var(--ring); }
+.btn.primary.focus { background: #FFFFFF; color: #080D16; }
+.btn .bi { display: inline-block; width: 28px; height: 28px; vertical-align: -6px; margin-right: 12px; }
+.btn.inlist .bi { color: var(--ac); }
+.btn.primary .bi { color: #080D16; }
+.chip { border-radius: 40px; background: var(--s1); color: #C6D0DA; font-size: 23px; border: 2px solid rgba(255,255,255,0.08); }
+.chip.on { color: var(--tx); border-color: rgba(45,212,191,0.7); }
+.chip.focus { background: #F4F7FA; color: #080D16; border-color: #F4F7FA; }
+
+/* ---------- Cartes : rayon 14, espacement 24, focus = anneau blanc net + léger agrandissement ---------- */
+.card { margin-right: 24px; border-radius: 14px; overflow: visible; background: transparent; transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.card .img { border-radius: 14px; background-color: #132233; }
+.card .t { padding: 12px 4px 0; font-size: 22px; color: #C6D0DA; }
+.card .s { padding: 3px 4px 0; font-size: 19px; color: var(--tx3); }
+.card.focus { transform: scale(1.06); box-shadow: none; }
+.card.focus .img { box-shadow: 0 0 0 4px #F4F7FA; }
+.card.focus .t { color: var(--tx); }
+.card .bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,0.28); overflow: hidden; }
+.card .bar i { background: var(--ac); }
+/* Cartes paysage (reprise, chaînes) : titre posé sur l'image, dégradé sombre, progression sous le titre. */
+.card.land { position: relative; }
+.card.land .img { color: transparent; }
+.card.land:after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 130px; border-radius: 0 0 14px 14px; pointer-events: none;
+  background: linear-gradient(rgba(8,13,22,0) 0%, rgba(8,13,22,0.72) 55%, rgba(8,13,22,0.94) 100%); }
+.card.land .t, .card.land .s { position: absolute; left: 18px; right: 18px; z-index: 1; padding: 0; }
+.card.land .t { bottom: 42px; font-size: 25px; font-weight: 700; color: #fff; }
+.card.land .s { bottom: 15px; font-size: 19px; color: #D2DCE6; }
+.card.land .bar { position: absolute; left: 18px; right: 18px; bottom: 14px; z-index: 1; }
+.card.land .bar ~ .t { bottom: 60px; }
+.card.land .bar ~ .s { bottom: 30px; }
+.card.chan .img { background-color: #14253A; padding: 22px 80px 74px; }
+/* Top 10 : chiffre sobre (sans contour), il s'éclaire quand l'affiche est choisie. */
+.topc { margin-right: 24px; }
+.topc .n { font-size: 232px; font-weight: 800; color: #2C3B4D; letter-spacing: -10px; bottom: -6px; text-shadow: none; transition: color 0.16s; }
+.topc.focus .n { color: #AEBBC8; }
+.topc.focus .card { box-shadow: none; transform: scale(1.06); }
+.topc.focus .card .img { box-shadow: 0 0 0 4px #F4F7FA; }
+.topc.focus .card .t { color: var(--tx); }
+
+/* ---------- Accueil, Films, Séries : bloc titre compact + 3 actions, rangées juste dessous ---------- */
+.home-info { left: 0; top: 0; width: 1920px; height: 436px; }
+.hi-body { position: absolute; left: 80px; top: 0; width: 1080px; height: 330px; display: flex; flex-direction: column; justify-content: flex-end; }
+.hi-body .kicker { margin-bottom: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hi-body h1 { font-size: 70px; font-weight: 800; line-height: 1.06; letter-spacing: -1px; margin: 0; max-height: 150px; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-shadow: 0 2px 18px rgba(0,0,0,0.35); }
+.hi-body .logo { display: block; align-self: flex-start; max-width: 640px; max-height: 132px; margin: 0 0 4px; }
+.hi-body .meta { font-size: 25px; color: #C6D0DA; margin: 14px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hi-body .meta span + span:before { content: "·"; margin: 0 14px; color: var(--tx3); }
+.hi-body .meta .tag + span:before { content: ""; margin: 0 6px; }
+.hi-body .plot { font-size: 27px; line-height: 1.38; color: rgba(244,247,250,0.88); max-width: 980px; margin-top: 12px; max-height: 75px; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.hi-body .plot b { color: var(--ac); font-weight: 700; }
+.hi-body.swap { animation: info-in 0.3s ease-out both; }
+html.noanim .hi-body.swap { animation: none !important; }
+.hi-acts { position: absolute; left: 80px; top: 352px; height: 70px; white-space: nowrap; }
+.hi-acts .btn { margin-right: 18px; padding: 0 32px 0 28px; height: 64px; line-height: 64px; }
+.home-rows { top: 436px; padding: 0 80px 60px; }
+.home-rows h2 { margin: 14px 0 0; }
+
+/* ---------- Nuit OLED : noir pur hors visuels ---------- */
+html.oled #shell { background: #000 !important; }
+html.oled .card, html.oled .chip:not(.focus) { background-color: transparent; }
+html.oled .card .img, html.oled .card.chan .img { background-color: #0E1217; }
+html.oled .chip:not(.focus) { background-color: #0B0F14; }
+html.oled #nav { background: rgba(255,255,255,0.06); }
+html.oled .btn:not(.primary):not(.focus) { background: #12171E; }
+
+/* ---------- Verre : transparence statique (aucun backdrop-filter) ---------- */
+html.glass #nav { padding: 7px; border-radius: 44px; }
+html.glass #nav .nv.sel { background: rgba(45,212,191,0.2); color: #7FF0E2; }
+html.glass #nav .nv.focus { background: #F6F8FB; color: #05090F; }
+html.glass .card { background: transparent; }
+html.glass .card .img { border-radius: 20px; }
+html.glass .card.focus, html.glass .topc.focus .card { box-shadow: none; }
+html.glass .card.focus .img, html.glass .topc.focus .card .img { box-shadow: 0 0 0 4px #fff, 0 0 0 10px rgba(255,255,255,0.18); }
+html.glass .card.land:after { border-radius: 0 0 20px 20px; }
+html.glass .hi-acts .btn { padding: 0 32px 0 28px; }
+html.glass .btn.focus { box-shadow: var(--ring); transform: scale(1.045); }
+
+/* Plus bas que la première rangée : actions effacées, rangées remontées d'un cran (transform seul, animé par la carte graphique).
+   La zone des rangées dépasse de 84 px sous l'écran pour que le bas reste rempli une fois remontée. */
+.home-rows { bottom: -84px; transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.home-rows.deep { transform: translate3d(0, -84px, 0); }
+.hi-acts { transition: opacity 0.2s; }
+.home-info.deep .hi-acts { opacity: 0; visibility: hidden; }
+#app.still .home-rows, html.noanim .home-rows, html.noanim .hi-acts { transition: none !important; }
