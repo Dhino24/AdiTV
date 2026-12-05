@@ -272,3 +272,28 @@ input.inp:focus { border-color: var(--ac); }
 html.ultra:not(.glass) .bdl { transform: scale(1); transition: opacity 1.1s, transform 0s linear 1.2s; }
 html.ultra:not(.glass) .bdl.on { transform: scale(1.07); transition: opacity 1.1s, transform 24s ease-out; }
 html.ultra .hi-body.swap { animation-duration: 0.5s; }
+
+/* ---------- Saisie depuis le téléphone (QR code) ---------- */
+.form.wph { width: 1640px; margin: 0 auto; padding: 44px 60px 40px; display: flex; align-items: flex-start; }
+.form.wph .fcol { width: 860px; flex: none; }
+.phone.pcol { width: 560px; flex: none; margin-left: 56px; padding-left: 58px; border-left: 2px solid rgba(255,255,255,0.08); }
+.phone.pcol .kicker { margin: 6px 0 22px; }
+.phone .qrbox { width: 344px; height: 344px; flex: none; border-radius: 16px; overflow: hidden; background: #FFFFFF; display: flex; align-items: center; justify-content: center; }
+.phone .qrbox.off { background: rgba(255,255,255,0.06); }
+.phone .qrbox canvas { display: block; }
+.qrwait { font-size: 72px; color: var(--tx3); }
+.phone.pcol .ph-txt { margin-top: 24px; }
+.phone.prow { display: flex; align-items: flex-start; margin-top: 8px; }
+.phone.prow .ph-txt { margin-left: 56px; flex: 1; }
+.ph-step { display: flex; font-size: 24px; line-height: 1.35; color: var(--tx); margin: 0 0 12px; }
+.ph-step b { flex: none; width: 34px; color: var(--ac); }
+.ph-alt { font-size: 22px; line-height: 1.5; color: var(--tx2); margin-top: 18px; }
+.ph-url { display: block; font-size: 26px; font-weight: 600; color: var(--tx); }
+.ph-pin { font-size: 40px; font-weight: 700; letter-spacing: 10px; color: var(--ac); vertical-align: middle; }
+.ph-note { font-size: 18px; line-height: 1.4; color: var(--tx3); margin: 16px 0 0; }
+.ph-msg { font-size: 24px; margin: 6px 0 0; }
+.ph-msg:empty { display: none; }
+.phone .btn { margin-top: 18px; }
+.ph-box { position: absolute; left: 50%; top: 170px; width: 1240px; margin-left: -620px; padding: 50px 60px 44px; border-radius: 28px; background: var(--s1); }
+.ph-box h2 { font-size: 42px; margin: 8px 0 28px; }
+.ph-acts { margin-top: 30px; }

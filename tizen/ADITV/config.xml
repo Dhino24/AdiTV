@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://aditv.local/samsung-v2" version="2.0.0" viewmodes="maximized">
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://aditv.local/samsung-v2" version="2.1.0" viewmodes="maximized">
     <tizen:application id="AdItvSmTv2.ADITV" package="AdItvSmTv2" required_version="5.0"/>
     <content src="index.html"/>
     <icon src="icon.png"/>
@@ -12,12 +12,21 @@
     <tizen:privilege name="http://developer.samsung.com/privilege/avplay"/>
     <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
     <tizen:privilege name="http://tizen.org/privilege/alarm"/>
+    <tizen:privilege name="http://developer.samsung.com/privilege/network.public"/>
+    <feature name="http://tizen.org/feature/web.service"/>
     <tizen:metadata key="http://samsung.com/tv/metadata/use.preview" value="bg_service"/>
     <tizen:service id="AdItvSmTv2.Preview" auto-restart="false" on-boot="false">
         <tizen:content src="service/service.js"/>
         <tizen:name>ADI TV V2 tuiles</tizen:name>
         <tizen:icon src="icon.png"/>
         <tizen:description>Tuiles ADI TV de la barre d'accueil</tizen:description>
+        <tizen:category name="http://tizen.org/category/service"/>
+    </tizen:service>
+    <tizen:service id="AdItvSmTv2.Phone" auto-restart="false" on-boot="false">
+        <tizen:content src="service/phone.js"/>
+        <tizen:name>ADI TV V2 téléphone</tizen:name>
+        <tizen:icon src="icon.png"/>
+        <tizen:description>Saisie des accès depuis le téléphone, sur le réseau local</tizen:description>
         <tizen:category name="http://tizen.org/category/service"/>
     </tizen:service>
     <tizen:profile name="tv-samsung"/>

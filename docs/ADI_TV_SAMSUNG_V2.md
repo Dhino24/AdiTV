@@ -16,12 +16,35 @@ existante, pas en remplaçant l'appli par le prototype.
   réinstaller. Son message final est « ADI TV V2 est installé ».
 - Installation : même méthode que la V1 (`docs/ADI_TV_SAMSUNG.md`). Dans le paquet `ADITV-Samsung-V2.zip`,
   double-cliquez sur `installer-windows.bat`. Le profil de certificat **ADITV** sert aux deux versions.
-- **Au premier lancement**, saisissez de nouveau votre abonnement (serveur, identifiant, mot de passe). Chaque appli
+- **Au premier lancement**, saisissez de nouveau votre abonnement (serveur, identifiant, mot de passe), de préférence
+  **depuis votre téléphone avec le QR code** (voir plus bas). Chaque appli
   Samsung a son propre stockage : vos reprises, Ma liste, vos favoris et vos clés (TMDB, FootAdi) restent dans la V1
   et ne sont pas copiés.
 - Chaque appli ouverte utilise une connexion de votre abonnement : ne regardez pas avec les deux en même temps.
 - **Revenir à la V1** : ouvrez simplement « ADI TV ». Pour retirer la V2 : Accueil → Applications → ADI TV V2 →
   bouton bas de la télécommande → Supprimer.
+
+## Saisie depuis le téléphone (QR code) — version 2.1.0
+
+Comme sur la Fire TV : plus besoin de taper les accès lettre par lettre à la télécommande.
+
+- **Écran de connexion** : le QR code s'affiche tout seul à droite des champs.
+  1. Scannez-le avec l'appareil photo du téléphone. Le téléphone doit être sur le **même Wi-Fi** que la TV.
+  2. Tapez ou collez l'adresse du serveur, l'identifiant et le mot de passe, puis « Envoyer à la TV ».
+  3. La TV remplit les champs et lance la connexion toute seule.
+- **Sans QR code** : sur le téléphone, ouvrez l'adresse affichée sous le QR code (par exemple `http://192.168.1.20:41234/`)
+  et tapez le code à 4 chiffres affiché sur la TV.
+- **Clés TMDB et FootAdi** : Réglages → Affiches (TMDB) ou FootAdi → « Depuis mon téléphone (QR code) ». Collez la clé
+  sur le téléphone : elle arrive dans le champ et la TV la teste aussitôt.
+- Si la connexion est refusée (mot de passe faux…), « Afficher un nouveau QR code » relance une saisie.
+- La saisie à la télécommande reste possible à tout moment.
+
+Sécurité : la page est servie **par la TV elle-même**, sur votre réseau local, sans passer par Internet ni par un service
+extérieur.
+- Elle n'accepte que le QR code (jeton aléatoire) ou le code à 4 chiffres.
+- Elle se ferme après l'envoi, au bout de 10 minutes, après 5 essais faux, ou quand vous quittez l'écran.
+- Les valeurs saisies ne sont enregistrées dans aucun journal.
+- La page est en HTTP simple sur le Wi-Fi de la maison : à utiliser chez vous, pas sur un Wi-Fi public.
 
 ## Règle d'affichage
 
@@ -106,5 +129,10 @@ Ces choix sont faits pour garder la fluidité et la lisibilité :
 
 - Testée dans un navigateur Chromium (1920×1080, processeur ralenti ×6 pour la fluidité), **pas encore sur la
   QE55Q65R** au moment de la livraison. Merci de signaler toute saccade ou tout écran qui ne réagit pas comme décrit.
+- **Saisie par QR code** : elle repose sur un petit service intégré à l'appli, qui ouvre la page sur le réseau local.
+  Cette technique est utilisée par d'autres applis Samsung, mais elle n'a **pas encore été essayée sur la QE55Q65R**.
+  - Si le QR code n'apparaît pas, la TV affiche « La saisie depuis le téléphone n'a pas pu démarrer sur cette TV ».
+  - Si le téléphone n'arrive pas à ouvrir la page, vérifiez qu'il est sur le même Wi-Fi que la TV (pas en 4G/5G).
+  - Dans ces deux cas, la saisie à la télécommande fonctionne comme avant. Merci de signaler ce que vous voyez.
 - Fire TV et ADI TV Web restent en V1 pour l'instant. Une fois la V2 validée sur la Samsung, les mêmes changements
   pourront y être portés.

@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '2.0.0';
+  var VERSION = '2.1.0';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -386,6 +386,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.focus'), function (e) { e.classList.remove('focus'); });
     cur = null;
     if (modal) modal.close(false);
+    if (phoneActive) phoneActive.stop();
     document.documentElement.classList.toggle('onfiche', s.name === 'movie' || s.name === 'serie');
     setBackdrop(null);
     show(el('div', { cls: 'loading', text: 'Chargement…' }));
@@ -719,11 +720,23 @@
         stack = []; go('home');
       }).catch(function (e) { msg.className = 'err'; msg.textContent = e.message; });
     } });
-    return el('div', { cls: 'form' }, el('img', { src: 'img/logo.png', style: 'height:52px' }),
+    var fields = [el('img', { src: 'img/logo.png', style: 'height:52px' }),
       el('h1', { text: 'Connectez votre abonnement' }),
-      el('p', { cls: 'sub', text: 'ADI TV ne fournit aucun contenu. Saisissez les accès de votre fournisseur : ils restent sur ce téléviseur.' }),
+      el('p', { cls: 'sub', text: 'ADI TV ne fournit aucun contenu. Saisissez les accès de votre fournisseur\u00a0: ils restent sur ce téléviseur.' }),
       el('div', { cls: 'field', text: 'Adresse du serveur' }), sv, el('div', { cls: 'field', text: 'Identifiant' }), us,
-      el('div', { cls: 'field', text: 'Mot de passe' }), pw, el('div', { style: 'margin-top:34px' }, go1), msg);
+      el('div', { cls: 'field', text: 'Mot de passe' }), pw, el('div', { style: 'margin-top:34px' }, go1), msg];
+    if (!PHONE.available()) return el('div', { cls: 'form' }, fields);
+    // Sur la TV : QR code à côté des champs, ouvert d'office. Les accès reçus remplissent les champs et la connexion part seule.
+    var box = phoneBox(PHONE_FORMS.login, function (v) {
+      var ae = document.activeElement; if (ae && ae.tagName === 'INPUT') ae.blur();
+      if (v.server) sv.value = v.server;
+      if (v.username) us.value = v.username;
+      if (v.password) pw.value = v.password;
+      setFocus(go1);
+      go1._ok();
+    }, { kicker: 'Ou depuis votre téléphone', cls: 'pcol', againAfter: true, fallback: function () { return sv; } });
+    box.start();
+    return el('div', { cls: 'form wph' }, el('div', { cls: 'fcol' }, fields), box.node);
   };
 
   // Bloc titre d'une chaîne : programme en cours, ajouté dès que le guide répond.
@@ -1059,9 +1072,190 @@
     } };
   }
   function modalKey(k) {
+    if (modal.key) { modal.key(k); return; }
     if (k === K.UP) modal.box.scrollTop -= 130;
     else if (k === K.DOWN) modal.box.scrollTop += 130;
     else if (k === K.ENTER || k === K.BACK || k === K.ESC || k === K.BKSP) modal.close(true);
+  }
+
+  // ---------------- saisie depuis le téléphone (QR code), comme sur la Fire TV ----------------
+  // Le service AdItvSmTv2.Phone (service/phone.js) ouvre une page sur le réseau local de la TV, protégée par le jeton du
+  // QR code ou le code à 4 chiffres ; les valeurs saisies reviennent ici par message port, une seule fois.
+  var PHONE_FORMS = {
+    login: { title: 'Connexion à votre abonnement', intro: 'Saisissez les accès donnés par votre fournisseur. Ils sont envoyés directement à la TV, sur votre Wi-Fi.', fields: [
+      { name: 'server', label: 'Adresse du serveur', placeholder: 'http://exemple.fournisseur:8080', type: 'url' },
+      { name: 'username', label: 'Identifiant', placeholder: 'Identifiant fourni' },
+      { name: 'password', label: 'Mot de passe', placeholder: '', secret: true }] },
+    tmdbKey: { title: 'Clé TMDB', intro: 'Collez la clé API (v3) ou le jeton d\'accès en lecture (v4) de votre compte themoviedb.org.',
+      fields: [{ name: 'value', label: 'Clé ou jeton TMDB', placeholder: 'Coller ici', secret: true }] },
+    footKey: { title: 'Clé API-Football', intro: 'Collez la clé de votre compte api-football.com (tableau de bord, « API Key »).',
+      fields: [{ name: 'value', label: 'Clé API-Football', placeholder: 'Coller ici', secret: true }] },
+    fdKey: { title: 'Clé football-data.org', intro: 'Collez la clé reçue par e-mail après l\'inscription gratuite sur football-data.org (« API Token »).',
+      fields: [{ name: 'value', label: 'Clé football-data.org', placeholder: 'Coller ici', secret: true }] }
+  };
+  var PHONE = (function () {
+    var PORT = 'aditv.phone', listeners = {}, state = 0, appId = '', svcId = '';
+    function setup() {
+      if (state) return state > 0;
+      state = -1;
+      if (!ON_TV || !window.tizen || !tizen.messageport || !tizen.application) return false;
+      try {
+        var info = tizen.application.getCurrentApplication().appInfo;
+        appId = info.id; svcId = info.packageId + '.Phone';
+        var onMsg = function (items) {
+          var m = {};
+          (items || []).forEach(function (x) { m[x.key] = Array.isArray(x.value) ? x.value[0] : x.value; });
+          var l = listeners[m.sid];
+          if (l) l(m);
+        }, n = 0;
+        // Port de confiance (même certificat) ; port ordinaire en secours. Seuls les messages portant l'identifiant
+        // aléatoire d'une saisie en cours sont pris en compte.
+        try { tizen.messageport.requestTrustedLocalMessagePort(PORT).addMessagePortListener(onMsg); n++; } catch (e) { }
+        try { tizen.messageport.requestLocalMessagePort(PORT).addMessagePortListener(onMsg); n++; } catch (e) { }
+        if (!n) return false;
+        state = 1;
+      } catch (e) { return false; }
+      return true;
+    }
+    function call(data, fail) {
+      var ac = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service', null, null, null,
+        Object.keys(data).map(function (k) { return new tizen.ApplicationControlData(k, [String(data[k])]); }));
+      tizen.application.launchAppControl(ac, svcId, function () { }, function () { if (fail) fail(); });
+    }
+    function lanIp() { try { return (window.webapis && webapis.network && webapis.network.getIp()) || ''; } catch (e) { return ''; } }
+    function rnd() { var a = new Uint32Array(2); crypto.getRandomValues(a); return a[0].toString(36) + a[1].toString(36); }
+    return {
+      available: setup,
+      // on(m) : m.state = 'ready' (url, short, pin) | 'received' (v_<champ>) | 'closed' (reason). Renvoie stop().
+      open: function (form, on) {
+        var noSvc = 'La saisie depuis le téléphone n\'a pas pu démarrer sur cette TV. Saisissez les informations avec la télécommande.';
+        if (!setup()) { on({ state: 'closed', reason: noSvc }); return function () { }; }
+        var sid = rnd(), done = false, seen = false;
+        function end(m) { if (done) return; done = true; delete listeners[sid]; on(m); }
+        listeners[sid] = function (m) { seen = true; if (m.state === 'ready') { if (!done) on(m); } else end(m); };
+        try { call({ cmd: 'start', reply: appId, port: PORT, sid: sid, ip: lanIp(), form: JSON.stringify(form) }, function () { end({ state: 'closed', reason: noSvc }); }); }
+        catch (e) { end({ state: 'closed', reason: noSvc }); }
+        // Pas de réponse du service : il n'a pas démarré.
+        setTimeout(function () { if (!seen) end({ state: 'closed', reason: noSvc }); }, 12000);
+        return function stop() { if (done) return; done = true; delete listeners[sid]; try { call({ cmd: 'stop', sid: sid }); } catch (e) { } };
+      }
+    };
+  })();
+  var qrLoad = null;
+  function needQr(cb) {
+    if (window.qrcode) { cb(); return; }
+    if (!qrLoad) {
+      qrLoad = [];
+      var s = document.createElement('script');
+      s.src = 'js/qrcode.js';
+      s.onload = function () { var l = qrLoad; qrLoad = null; l.forEach(function (f) { f(); }); };
+      s.onerror = function () { qrLoad = null; };
+      document.head.appendChild(s);
+    }
+    qrLoad.push(cb);
+  }
+  // QR code dessiné en modules entiers (net à 3 m), marge blanche de 4 modules.
+  function qrCanvas(text) {
+    var q = qrcode(0, 'M');
+    q.addData(text); q.make();
+    var n = q.getModuleCount(), m = 4, cell = Math.max(4, Math.floor(344 / (n + 2 * m))), size = cell * (n + 2 * m);
+    var c = document.createElement('canvas');
+    c.width = c.height = size; c.className = 'qr';
+    var g = c.getContext('2d');
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, size, size); g.fillStyle = '#000000';
+    for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect((k + m) * cell, (r + m) * cell, cell, cell);
+    return c;
+  }
+  var phoneActive = null;
+  // Bloc QR code + adresse courte + code. received(values) est appelé une fois ; again = bouton « nouveau QR code ».
+  function phoneBox(form, received, opts) {
+    opts = opts || {};
+    var qr = el('div', { cls: 'qrbox' });
+    var info = el('div', { cls: 'ph-info' });
+    var msg = el('p', { cls: 'ph-msg muted' });
+    var again = el('div', { cls: 'btn f hidden', 'data-k': 'phagain', text: 'Afficher un nouveau QR code' });
+    var node = el('div', { cls: 'phone' + (opts.cls ? ' ' + opts.cls : '') }, opts.kicker ? el('div', { cls: 'kicker', text: opts.kicker }) : null, qr,
+      el('div', { cls: 'ph-txt' }, info, msg, again));
+    var stop = null, api;
+    function wait(t) { qr.innerHTML = ''; qr.classList.add('off'); add(qr, el('div', { cls: 'qrwait', text: t })); }
+    function closedState(reason) {
+      stop = null; if (phoneActive === api) phoneActive = null;
+      wait('');
+      info.innerHTML = '';
+      msg.className = 'ph-msg err'; msg.textContent = reason;
+      again.classList.remove('hidden');
+      if (opts.onClosed) opts.onClosed();
+    }
+    function start() {
+      if (stop) stop();
+      var wasOn = cur === again;
+      again.classList.add('hidden');
+      if (wasOn && opts.fallback) setFocus(opts.fallback());
+      info.innerHTML = '';
+      msg.className = 'ph-msg muted'; msg.textContent = 'Ouverture de la saisie sur le réseau local…';
+      wait('…');
+      phoneActive = api;
+      stop = PHONE.open(form, function (m) {
+        if (m.state === 'ready') {
+          needQr(function () {
+            if (phoneActive !== api) return;
+            qr.innerHTML = ''; qr.classList.remove('off'); qr.appendChild(qrCanvas(m.url));
+            msg.textContent = '';
+            info.innerHTML = '';
+            add(info, [
+              el('div', { cls: 'ph-step' }, el('b', { text: '1' }), 'Scannez le QR code avec l\'appareil photo du téléphone (même Wi-Fi que la TV).'),
+              el('div', { cls: 'ph-step' }, el('b', { text: '2' }), 'Tapez ou collez les informations, puis «\u00a0Envoyer à la TV\u00a0».'),
+              el('div', { cls: 'ph-alt' }, 'Sans QR code\u00a0: ouvrez ', el('span', { cls: 'ph-url', text: m.short }), ' puis tapez le code ',
+                el('span', { cls: 'ph-pin', text: m.pin })),
+              el('p', { cls: 'ph-note', text: 'La page est servie par la TV elle-même, sur votre réseau local, sans passer par Internet. Elle se ferme après l\'envoi, au bout de 10 minutes ou après 5 essais faux.' })]);
+          });
+        } else if (m.state === 'received') {
+          stop = null; if (phoneActive === api) phoneActive = null;
+          wait('✓');
+          info.innerHTML = '';
+          msg.className = 'ph-msg ok'; msg.textContent = 'Reçu depuis le téléphone.';
+          if (opts.againAfter) again.classList.remove('hidden');
+          var v = {};
+          Object.keys(m).forEach(function (k) { if (k.indexOf('v_') === 0) v[k.slice(2)] = String(m[k] == null ? '' : m[k]); });
+          received(v);
+        } else closedState(m.reason || 'Saisie fermée.');
+      });
+    }
+    again._ok = start;
+    api = { node: node, start: start, again: again, stop: function (reason) {
+      if (!stop) return;
+      stop(); stop = null;
+      if (reason) closedState(reason); else if (phoneActive === api) phoneActive = null;
+    } };
+    return api;
+  }
+  // Fenêtre « Saisir depuis mon téléphone » (clés TMDB, FootAdi). Retour ferme ; OK sur « Fermer » aussi.
+  function phoneModal(form, onValues) {
+    var prev = cur, sel = null, closeBtn = el('div', { cls: 'btn', 'data-k': 'phclose', text: 'Fermer' });
+    var box = phoneBox(form, function (v) { m.close(true); onValues(v); }, { cls: 'prow', onClosed: function () { mark(box.again); } });
+    var ov = el('div', { cls: 'more-ov ph-ov' }, el('div', { cls: 'ph-box' }, el('div', { cls: 'kicker', text: form.title }),
+      el('h2', { text: 'Saisir depuis mon téléphone' }), box.node, el('div', { cls: 'ph-acts' }, closeBtn)));
+    function mark(e) { [box.again, closeBtn].forEach(function (x) { x.classList.toggle('focus', x === e); }); sel = e; }
+    if (cur) cur.classList.remove('focus');
+    $('#shell').appendChild(ov);
+    var m = modal = { box: null, key: function (k) {
+      if (k === K.BACK || k === K.ESC || k === K.BKSP) { m.close(true); return; }
+      var two = !box.again.classList.contains('hidden');
+      if (two && (k === K.UP || k === K.DOWN || k === K.LEFT || k === K.RIGHT)) mark(sel === closeBtn ? box.again : closeBtn);
+      else if (k === K.ENTER) { if (sel === closeBtn) m.close(true); else { mark(closeBtn); box.start(); } }
+    }, close: function (restore) {
+      box.stop();
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      if (modal === m) modal = null;
+      if (restore) setFocus(prev && prev.isConnected ? prev : focusables()[0]);
+    } };
+    mark(closeBtn);
+    box.start();
+  }
+  // Bouton « Depuis mon téléphone » à côté d'un champ (seulement sur la TV, si le service répond).
+  function phoneBtn(formKey, onValues) {
+    if (!PHONE.available()) return null;
+    return el('div', { cls: 'btn f', 'data-k': 'ph' + formKey, text: 'Depuis mon téléphone (QR code)', ok: function () { phoneModal(PHONE_FORMS[formKey], onValues); } });
   }
 
   // Habillage TMDB : fond, logo-titre, résumé, infos, bande-annonce, réalisation, distribution. fb = repli fournisseur.
@@ -1764,6 +1958,7 @@
 
   function footPanel() {
     function keyField(store, ph, test, label) {
+      var ph2 = phoneBtn(store, function (v) { inp.value = (v.value || '').trim(); setFocus(btn); btn._ok(); });
       var inp = el('input', { cls: 'inp f', type: 'text', placeholder: ph, value: load(store, '') || '', 'data-k': store });
       inp._ok = function () { inp.focus(); };
       var msg = el('p', { cls: load(store, '') ? 'ok' : 'muted', text: load(store, '') ? label + ' : clé enregistrée.' : label + ' : pas de clé.' });
@@ -1773,7 +1968,7 @@
         msg.className = 'muted'; msg.textContent = 'Test…';
         test(v).then(function (t) { save(store, v); msg.className = 'ok'; msg.textContent = label + ' : ' + t + '.'; }).catch(function (e) { msg.className = 'err'; msg.textContent = e.message; });
       } });
-      return [inp, el('div', { style: 'margin-top:14px' }, btn), msg];
+      return [inp, el('div', { style: 'margin-top:14px' }, btn, ph2), msg];
     }
     var teams = el('input', { cls: 'inp f', type: 'text', value: (load('footTeams', null) || FOOT.DEFAULT_TEAMS).join(', '), 'data-k': 'teams' });
     teams._ok = function () { teams.focus(); };
@@ -1849,7 +2044,8 @@
       TMDB.test(v).then(function () { save('tmdbKey', v); TMDB.clearCache(); msg.className = 'ok'; msg.textContent = 'Clé valide et enregistrée.'; })
         .catch(function (e) { msg.className = 'err'; msg.textContent = e.message; });
     } });
-    return el('div', { cls: 'panel' }, el('h2', { text: 'Affiches et informations (TMDB)', style: 'margin-top:0' }), inp, el('div', { style: 'margin-top:18px' }, btn), msg);
+    var ph2 = phoneBtn('tmdbKey', function (v) { inp.value = (v.value || '').trim(); setFocus(btn); btn._ok(); });
+    return el('div', { cls: 'panel' }, el('h2', { text: 'Affiches et informations (TMDB)', style: 'margin-top:0' }), inp, el('div', { style: 'margin-top:18px' }, btn, ph2), msg);
   }
 
   SCREENS.settings = function () {
@@ -2613,6 +2809,8 @@
   });
   // Application mise en arrière-plan : lecture arrêtée (connexion libérée), reprise au retour.
   document.addEventListener('visibilitychange', function () {
+    // Appli en arrière-plan : la saisie depuis le téléphone est fermée (un nouveau QR code se demande au retour).
+    if (document.hidden && phoneActive) phoneActive.stop('Saisie fermée pendant que l\'appli était en arrière-plan.');
     if (document.hidden && P) {
       var was = P; saveNow(); engine.close();
       document.addEventListener('visibilitychange', function again() {
