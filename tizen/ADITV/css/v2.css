@@ -293,6 +293,8 @@ html.ultra .hi-body.swap { animation-duration: 0.5s; }
 .ph-note { font-size: 18px; line-height: 1.4; color: var(--tx3); margin: 16px 0 0; }
 .ph-msg { font-size: 24px; margin: 6px 0 0; }
 .ph-msg:empty { display: none; }
+.ph-det { font-size: 20px; line-height: 1.4; color: var(--tx2); margin: 10px 0 0; }
+.ph-det:empty { display: none; }
 .phone .btn { margin-top: 18px; }
 .ph-box { position: absolute; left: 50%; top: 170px; width: 1240px; margin-left: -620px; padding: 50px 60px 44px; border-radius: 28px; background: var(--s1); }
 .ph-box h2 { font-size: 42px; margin: 8px 0 28px; }

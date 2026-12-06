@@ -11,14 +11,25 @@
  * - usage unique : fermé dès la première saisie reçue, et au bout de 10 minutes dans tous les cas ;
  * - corps de requête limité à 8 Ko, aucune valeur reçue n'est journalisée.
  *
+ * Réponses à l'appli par deux chemins (2.3.2) : message port Tizen, et petit port de contrôle sur 127.0.0.1 que l'appli
+ * interroge (comme TizenBrew), protégé par une clé aléatoire de 128 bits donnée par l'appli. Chaque étape est notée
+ * dans tizen.preference (« phoneDiag », jamais de valeur saisie) pour expliquer une panne à l'écran.
+ *
  * Écrit en ES5 : les services web des TV Samsung tournent sur un ancien Node.js. */
 'use strict';
-var http = require('http');
-var os = require('os');
-var crypto = require('crypto');
-var qs = require('querystring');
+var http, os, crypto, qs, loadErr = '';
+try { http = require('http'); os = require('os'); crypto = require('crypto'); qs = require('querystring'); } catch (e) { loadErr = errText(e); }
 
 var MAX_FAILURES = 5, MAX_BYTES = 8192, LIFETIME = 10 * 60000;
+var CTRL_PORT = 47123; // même valeur dans js/app.js
+
+function errText(e) { return e ? String((e.name ? e.name + ' : ' : '') + (e.message || e.code || e)).slice(0, 160) : 'erreur'; }
+
+/** Trace de la dernière étape (pour l'écran de l'appli). Jamais de valeur saisie, de jeton ni de code. */
+function diag(stage, info) {
+  try { tizen.preference.setValue('phoneDiag', JSON.stringify({ at: Date.now(), stage: stage, info: info ? String(info).slice(0, 160) : '' })); } catch (e) { }
+}
+diag(loadErr ? 'erreur' : 'chargé', loadErr ? 'module Node manquant : ' + loadErr : '');
 
 function isPrivate(ip) {
   return /^10\./.test(ip) || /^192\.168\./.test(ip) || /^172\.(1[6-9]|2\d|3[01])\./.test(ip);
@@ -204,14 +215,46 @@ var cur = null;
 var addressProvider = localAddress; // remplacée par la boucle locale dans les tests
 
 function me() { return tizen.application.getCurrentApplication(); }
-function exitSoon() { setTimeout(function () { if (!cur) { try { me().exit(); } catch (e) { } } }, 500); }
+// Sortie différée : l'appli a le temps de lire la dernière réponse sur le port de contrôle.
+function exitSoon() { setTimeout(function () { if (!cur) { box = {}; try { me().exit(); } catch (e) { } } }, 3000); }
 
 function reply(to, port, items) {
+  var err = '';
+  try { tizen.messageport.requestTrustedRemoteMessagePort(to, port).sendMessage(items); return; } catch (e) { err = errText(e); }
+  try { tizen.messageport.requestRemoteMessagePort(to, port).sendMessage(items); return; } catch (e) { err += ' / ' + errText(e); }
+  diag('message port', err); // l'appli lira la réponse par le port de contrôle
+}
+
+// ---------------- port de contrôle local (127.0.0.1) ----------------
+// GET /ping → {ok:1} ; GET /s?sid=…&k=… → dernier état de la saisie sid (même contenu que les messages).
+// Les valeurs reçues ne sont rendues qu'une fois, puis oubliées.
+var ctrl = null, box = {};
+function ctrlStart() {
+  if (ctrl || !http) return;
   try {
-    var r;
-    try { r = tizen.messageport.requestTrustedRemoteMessagePort(to, port); } catch (e) { r = tizen.messageport.requestRemoteMessagePort(to, port); }
-    r.sendMessage(items);
-  } catch (e) { /* appli fermée : rien à faire */ }
+    ctrl = http.createServer(function (req, res) {
+      function out(code, o) {
+        var t = JSON.stringify(o);
+        res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(t, 'utf8'), 'Cache-Control': 'no-store', 'Connection': 'close' });
+        res.end(t, 'utf8');
+      }
+      try {
+        var u = req.url || '/', qi = u.indexOf('?');
+        var path = qi < 0 ? u : u.slice(0, qi), q = qi < 0 ? {} : qs.parse(u.slice(qi + 1));
+        if (req.method !== 'GET') return out(405, {});
+        if (path === '/ping') return out(200, { ok: 1 });
+        if (path !== '/s') return out(404, {});
+        var b = box[one(q.sid) || ''];
+        if (!b) return out(404, { state: 'unknown' });
+        if (!same(one(q.k), b.k)) return out(403, {});
+        var st = b.st || { state: 'starting' };
+        if (st.state === 'received') b.st = { state: 'done' };
+        out(200, st);
+      } catch (e) { try { out(400, {}); } catch (e2) { } }
+    });
+    ctrl.on('error', function (e) { diag('port de contrôle', errText(e)); ctrl = null; });
+    ctrl.listen(CTRL_PORT, '127.0.0.1');
+  } catch (e) { ctrl = null; diag('port de contrôle', errText(e)); }
 }
 
 function request() {
@@ -227,28 +270,43 @@ function request() {
   }
   if (d.cmd !== 'start' || !d.reply) { if (!cur) exitSoon(); return; }
   var to = d.reply, port = d.port || 'aditv.phone', sid = d.sid || '';
+  diag('demande reçue');
+  // Clé du port de contrôle : seulement si l'appli en donne une solide.
+  if (sid && typeof d.k === 'string' && d.k.length >= 16) { box = {}; box[sid] = { k: d.k, st: null }; ctrlStart(); }
+  // Même réponse par les deux chemins ; m = { state, … } à plat.
+  function send(m) {
+    if (box[sid]) box[sid].st = m;
+    reply(to, port, Object.keys(m).map(function (k) { return { key: k, value: m[k] }; }).concat([{ key: 'sid', value: sid }]));
+  }
+  if (loadErr) { send({ state: 'closed', reason: 'Saisie impossible sur cette TV (' + loadErr + ').' }); exitSoon(); return; }
   var form = null;
   try { form = checkForm(JSON.parse(d.form)); } catch (e) { }
-  function head(state) { return [{ key: 'sid', value: sid }, { key: 'state', value: state }]; }
-  if (!form) { reply(to, port, head('closed').concat([{ key: 'reason', value: 'Saisie impossible (formulaire invalide).' }])); exitSoon(); return; }
+  if (!form) { send({ state: 'closed', reason: 'Saisie impossible (formulaire invalide).' }); exitSoon(); return; }
   if (cur) { var old = cur; cur = null; old.close('Remplacée par une nouvelle saisie.'); }
-  var host = addressProvider() || (d.ip && isPrivate(d.ip) ? d.ip : null);
+  var host = null;
+  try { host = addressProvider(); } catch (e) { diag('adresse locale', errText(e)); }
+  host = host || (d.ip && isPrivate(d.ip) ? d.ip : null);
   if (!host) {
-    reply(to, port, head('closed').concat([{ key: 'reason', value: 'La TV n\'est pas connectée à un réseau local (Wi-Fi ou Ethernet) : la saisie depuis le téléphone est impossible.' }]));
+    diag('pas d\'adresse locale');
+    send({ state: 'closed', reason: 'La TV n\'est pas connectée à un réseau local (Wi-Fi ou Ethernet) : la saisie depuis le téléphone est impossible.' });
     exitSoon();
     return;
   }
   var s = createSession(form, {
     host: host,
     ready: function (url, short, pin) {
-      reply(to, port, head('ready').concat([{ key: 'url', value: url }, { key: 'short', value: short }, { key: 'pin', value: pin }]));
+      diag('QR code prêt');
+      send({ state: 'ready', url: url, short: short, pin: pin });
     },
     received: function (values) {
-      reply(to, port, head('received').concat(Object.keys(values).map(function (k) { return { key: 'v_' + k, value: values[k] }; })));
+      var m = { state: 'received' };
+      Object.keys(values).forEach(function (k) { m['v_' + k] = values[k]; });
+      send(m);
     },
     closed: function (reason) {
       if (cur === s) cur = null;
-      if (reason !== 'Saisie reçue.') reply(to, port, head('closed').concat([{ key: 'reason', value: reason }]));
+      diag('fermé', reason === 'Saisie reçue.' ? reason : '');
+      if (reason !== 'Saisie reçue.') send({ state: 'closed', reason: reason });
       exitSoon();
     }
   });
@@ -257,11 +315,16 @@ function request() {
   s.start();
 }
 
-module.exports.onStart = function () { };
-module.exports.onRequest = request;
+module.exports.onStart = function () { diag('démarré'); };
+module.exports.onRequest = function () { try { request(); } catch (e) { diag('erreur', errText(e)); throw e; } };
 module.exports.onExit = function () { if (cur) { var s = cur; cur = null; s.close('Saisie fermée.'); } };
 // Pour les tests (sans effet sur la TV).
 module.exports._createSession = createSession;
 module.exports._localAddress = localAddress;
 module.exports._isPrivate = isPrivate;
 module.exports._setAddressProvider = function (f) { addressProvider = f; };
+module.exports._ctrlPort = CTRL_PORT;
+// Sur la TV seulement : une erreur imprévue est notée (sans valeur saisie) avant l'arrêt du service.
+if (typeof tizen !== 'undefined') {
+  try { process.on('uncaughtException', function (e) { diag('erreur', errText(e)); try { if (cur) cur.close('Erreur du service.'); } catch (e2) { } try { me().exit(); } catch (e3) { } }); } catch (e) { }
+}

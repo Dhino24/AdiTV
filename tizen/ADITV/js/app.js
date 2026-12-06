@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '2.3.1';
+  var VERSION = '2.3.2';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -1146,27 +1146,77 @@
       } catch (e) { return false; }
       return true;
     }
-    function call(data, fail) {
+    function call(data, okf, fail) {
       var ac = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service', null, null, null,
         Object.keys(data).map(function (k) { return new tizen.ApplicationControlData(k, [String(data[k])]); }));
-      tizen.application.launchAppControl(ac, svcId, function () { }, function () { if (fail) fail(); });
+      tizen.application.launchAppControl(ac, svcId, function () { if (okf) okf(); }, function (e) { if (fail) fail(e); });
     }
     function lanIp() { try { return (window.webapis && webapis.network && webapis.network.getIp()) || ''; } catch (e) { return ''; } }
-    function rnd() { var a = new Uint32Array(2); crypto.getRandomValues(a); return a[0].toString(36) + a[1].toString(36); }
+    function rnd(n) { var a = new Uint32Array(n || 2), s = ''; crypto.getRandomValues(a); for (var i = 0; i < a.length; i++) s += ('0000000' + a[i].toString(16)).slice(-8); return s; }
+    function errTxt(e) { return e ? String((e.name ? e.name : '') + (e.message ? ' : ' + e.message : '')).slice(0, 140) || 'erreur' : 'erreur'; }
+    // Port de contrôle du service sur la TV elle-même (2e chemin de réponse, comme TizenBrew). Même valeur que service/phone.js.
+    var CTRL = 'http://127.0.0.1:47123';
+    function ctrlGet(path, cb) {
+      var x = new XMLHttpRequest(), fired = false;
+      function fin(c, j) { if (!fired) { fired = true; cb(c, j); } }
+      try {
+        x.open('GET', CTRL + path, true); x.timeout = 1500;
+        x.onload = function () { var j = null; try { j = JSON.parse(x.responseText); } catch (e) { } fin(x.status, j); };
+        x.onerror = x.ontimeout = x.onabort = function () { fin(0, null); };
+        x.send();
+      } catch (e) { fin(0, null); }
+    }
+    // Dernière étape notée par le service (jamais de valeur saisie).
+    function svcDiag(since) {
+      try { var d = tizen.preference.exists('phoneDiag') ? JSON.parse(tizen.preference.getValue('phoneDiag')) : null; return d && d.at >= since ? d : null; } catch (e) { return null; }
+    }
     return {
       available: setup,
-      // on(m) : m.state = 'ready' (url, short, pin) | 'received' (v_<champ>) | 'closed' (reason). Renvoie stop().
+      // on(m) : m.state = 'ready' (url, short, pin) | 'received' (v_<champ>) | 'closed' (reason, detail). Renvoie stop().
       open: function (form, on) {
         var noSvc = 'La saisie depuis le téléphone n\'a pas pu démarrer sur cette TV. Saisissez les informations avec la télécommande.';
-        if (!setup()) { on({ state: 'closed', reason: noSvc }); return function () { }; }
-        var sid = rnd(), done = false, seen = false;
-        function end(m) { if (done) return; done = true; delete listeners[sid]; on(m); }
-        listeners[sid] = function (m) { seen = true; if (m.state === 'ready') { if (!done) on(m); } else end(m); };
-        try { call({ cmd: 'start', reply: appId, port: PORT, sid: sid, ip: lanIp(), form: JSON.stringify(form) }, function () { end({ state: 'closed', reason: noSvc }); }); }
-        catch (e) { end({ state: 'closed', reason: noSvc }); }
-        // Pas de réponse du service : il n'a pas démarré.
-        setTimeout(function () { if (!seen) end({ state: 'closed', reason: noSvc }); }, 12000);
-        return function stop() { if (done) return; done = true; delete listeners[sid]; try { call({ cmd: 'stop', sid: sid }); } catch (e) { } };
+        if (!setup()) { on({ state: 'closed', reason: noSvc, detail: 'messagerie Tizen (message port) indisponible dans l\'appli' }); return function () { }; }
+        var sid = rnd(2), key = rnd(4), t0 = Date.now() - 2000, done = false, seen = false, ready = false;
+        var launched = false, launchErr = '', heard = false, pollT = null, failT = null;
+        function finish() { done = true; clearTimeout(pollT); clearTimeout(failT); delete listeners[sid]; }
+        function end(m) { if (done) return; finish(); on(m); }
+        function got(m) {
+          if (done) return;
+          seen = true;
+          if (m.state === 'ready') { if (!ready) { ready = true; on(m); } }
+          else if (m.state === 'received' || m.state === 'closed') end(m);
+        }
+        listeners[sid] = got;
+        // Ce qui a échoué, en clair : montré sous le message pour pouvoir le signaler.
+        function detail() {
+          var d = svcDiag(t0);
+          if (d && d.stage === 'erreur') return 'erreur dans le service (' + d.info + ')';
+          if (d) return 'service démarré (dernière étape : ' + d.stage + (d.info ? ' — ' + d.info : '') + '), mais sa réponse n\'arrive pas' + (heard ? '' : ' ; port 47123 muet');
+          if (launchErr) return 'lancement du service refusé (' + launchErr + ')';
+          if (heard) return 'service actif, mais la demande ne lui est pas parvenue';
+          return launched ? 'service lancé, mais aucune trace de démarrage' : 'le lancement du service ne répond pas';
+        }
+        function launch(retry) {
+          try {
+            call({ cmd: 'start', reply: appId, port: PORT, sid: sid, k: key, ip: lanIp(), form: JSON.stringify(form) },
+              function () { launched = true; },
+              function (e) { launchErr = errTxt(e); if (!retry && !done) setTimeout(function () { if (!done) launch(true); }, 1500); });
+          } catch (e) { launchErr = errTxt(e); }
+        }
+        function poll() {
+          if (done) return;
+          ctrlGet('/s?sid=' + sid + '&k=' + key, function (code, j) {
+            if (done) return;
+            if (code) heard = true;
+            if (code === 200 && j && j.state && j.state !== 'starting' && j.state !== 'done') got(j);
+            pollT = setTimeout(poll, ready ? 1200 : 600);
+          });
+        }
+        launch(false);
+        pollT = setTimeout(poll, 500);
+        // Pas de réponse du service, par aucun des deux chemins : il n'a pas démarré.
+        failT = setTimeout(function () { if (!seen) end({ state: 'closed', reason: noSvc, detail: detail() }); }, 15000);
+        return function stop() { if (done) return; finish(); try { call({ cmd: 'stop', sid: sid }); } catch (e) { } };
       }
     };
   })();
@@ -1201,17 +1251,18 @@
     opts = opts || {};
     var qr = el('div', { cls: 'qrbox' });
     var info = el('div', { cls: 'ph-info' });
-    var msg = el('p', { cls: 'ph-msg muted' });
+    var msg = el('p', { cls: 'ph-msg muted' }), det = el('p', { cls: 'ph-det' });
     var again = el('div', { cls: 'btn f hidden', 'data-k': 'phagain', text: 'Afficher un nouveau QR code' });
     var node = el('div', { cls: 'phone' + (opts.cls ? ' ' + opts.cls : '') }, opts.kicker ? el('div', { cls: 'kicker', text: opts.kicker }) : null, qr,
-      el('div', { cls: 'ph-txt' }, info, msg, again));
+      el('div', { cls: 'ph-txt' }, info, msg, det, again));
     var stop = null, api;
     function wait(t) { qr.innerHTML = ''; qr.classList.add('off'); add(qr, el('div', { cls: 'qrwait', text: t })); }
-    function closedState(reason) {
+    function closedState(reason, detail) {
       stop = null; if (phoneActive === api) phoneActive = null;
       wait('');
       info.innerHTML = '';
       msg.className = 'ph-msg err'; msg.textContent = reason;
+      det.textContent = detail ? 'Détail technique (ADI TV ' + VERSION + ') : ' + detail + '.' : '';
       again.classList.remove('hidden');
       if (opts.onClosed) opts.onClosed();
     }
@@ -1220,7 +1271,7 @@
       var wasOn = cur === again;
       again.classList.add('hidden');
       if (wasOn && opts.fallback) setFocus(opts.fallback());
-      info.innerHTML = '';
+      info.innerHTML = ''; det.textContent = '';
       msg.className = 'ph-msg muted'; msg.textContent = 'Ouverture de la saisie sur le réseau local…';
       wait('…');
       phoneActive = api;
@@ -1247,7 +1298,7 @@
           var v = {};
           Object.keys(m).forEach(function (k) { if (k.indexOf('v_') === 0) v[k.slice(2)] = String(m[k] == null ? '' : m[k]); });
           received(v);
-        } else closedState(m.reason || 'Saisie fermée.');
+        } else closedState(m.reason || 'Saisie fermée.', m.detail);
       });
     }
     again._ok = start;

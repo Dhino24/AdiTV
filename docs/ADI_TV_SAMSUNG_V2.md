@@ -227,6 +227,12 @@ Ces choix sont faits pour garder la fluidité et la lisibilité :
   - Si le QR code n'apparaît pas, la TV affiche « La saisie depuis le téléphone n'a pas pu démarrer sur cette TV ».
   - Si le téléphone n'arrive pas à ouvrir la page, vérifiez qu'il est sur le même Wi-Fi que la TV (pas en 4G/5G).
   - Dans ces deux cas, la saisie à la télécommande fonctionne comme avant. Merci de signaler ce que vous voyez.
+  - **2.3.2** : retour d'Adama sur la QE55Q65R : « n'a pas pu démarrer » sur TMDB, FootAdi, etc. Le service répond
+    maintenant par deux chemins : la messagerie Tizen et un petit port de contrôle sur la TV elle-même (127.0.0.1:47123,
+    protégé par une clé aléatoire, comme le fait TizenBrew). Si un lancement est refusé, l'appli réessaie une fois.
+    En cas d'échec, une ligne « **Détail technique** » dit où ça bloque. Exemples : lancement refusé par la TV (avec
+    le message exact), service démarré mais réponse perdue, ou aucune trace de démarrage. **Envoyez une photo de
+    cette ligne** : elle permet de corriger la vraie cause.
 - **Multiplex 2.3.0** : choix, recherche, zapping et menu testés dans le navigateur avec 126 chaînes simulées ; la
   méthode « image composée par le PC » testée avec ADI TV Web. Pas encore essayé sur la QE55Q65R.
 - **Notes OMDb et Trakt (2.2.0, connexion Trakt 2.3.1)** : testés avec des copies simulées des services OMDb et
