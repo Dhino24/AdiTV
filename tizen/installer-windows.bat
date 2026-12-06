@@ -7,7 +7,7 @@ setlocal
 rem Garde-fou : ce dossier doit contenir la V2 (paquet AdItvSmTv2), sinon on réinstallerait la V1.
 findstr /c:"AdItvSmTv2" "%~dp0ADITV\config.xml" >nul
 if errorlevel 1 (echo Ce dossier contient la V1 d'ADI TV, pas la V2. Dezippez ADITV-Samsung-V2.zip dans un NOUVEAU dossier et lancez l'installateur qui s'y trouve. & pause & exit /b 1)
-echo Installation de ADI TV V2 - version 2.3.2
+echo Installation de ADI TV V2 - version 2.3.3
 set "TZ="
 for %%p in ("C:\tizen-studio" "C:\tizen" "C:\TizenStudio" "D:\tizen-studio" "D:\tizen" "%USERPROFILE%\tizen-studio") do if not defined TZ if exist "%%~p\tools\sdb.exe" set "TZ=%%~p"
 if not defined TZ set /p "TZ=Dossier d'installation de Tizen Studio (ex. C:\tizen) : "

@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '2.3.2';
+  var VERSION = '2.3.3';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -1143,15 +1143,31 @@
         try { tizen.messageport.requestLocalMessagePort(PORT).addMessagePortListener(onMsg); n++; } catch (e) { }
         if (!n) return false;
         state = 1;
+        watchIp();
       } catch (e) { return false; }
       return true;
     }
     function call(data, okf, fail) {
+      // Valeur vide refusée par la TV (InvalidValuesError, vu sur la QE55Q65R avec « ip ») : la donnée est omise.
       var ac = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service', null, null, null,
-        Object.keys(data).map(function (k) { return new tizen.ApplicationControlData(k, [String(data[k])]); }));
+        Object.keys(data).filter(function (k) { return data[k] != null && String(data[k]) !== ''; })
+          .map(function (k) { return new tizen.ApplicationControlData(k, [String(data[k])]); }));
       tizen.application.launchAppControl(ac, svcId, function () { if (okf) okf(); }, function (e) { if (fail) fail(e); });
     }
-    function lanIp() { try { return (window.webapis && webapis.network && webapis.network.getIp()) || ''; } catch (e) { return ''; } }
+    // Adresse de la TV sur le réseau local, en secours de celle que le service trouve lui-même.
+    var ipSeen = '';
+    function lanIp() {
+      var ip = '';
+      try { ip = (window.webapis && webapis.network && webapis.network.getIp()) || ''; } catch (e) { }
+      return ip || ipSeen;
+    }
+    function watchIp() {
+      try {
+        ['WIFI_NETWORK', 'ETHERNET_NETWORK'].forEach(function (t) {
+          tizen.systeminfo.getPropertyValue(t, function (v) { if (v && v.ipAddress && /^\d+\.\d+\.\d+\.\d+$/.test(v.ipAddress) && v.ipAddress !== '0.0.0.0') ipSeen = v.ipAddress; }, function () { });
+        });
+      } catch (e) { }
+    }
     function rnd(n) { var a = new Uint32Array(n || 2), s = ''; crypto.getRandomValues(a); for (var i = 0; i < a.length; i++) s += ('0000000' + a[i].toString(16)).slice(-8); return s; }
     function errTxt(e) { return e ? String((e.name ? e.name : '') + (e.message ? ' : ' + e.message : '')).slice(0, 140) || 'erreur' : 'erreur'; }
     // Port de contrôle du service sur la TV elle-même (2e chemin de réponse, comme TizenBrew). Même valeur que service/phone.js.
