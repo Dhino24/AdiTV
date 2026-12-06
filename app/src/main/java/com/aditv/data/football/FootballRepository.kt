@@ -24,6 +24,8 @@ class FootballRepository(
     private val goalsCache = ConcurrentHashMap<Long, Pair<Long, List<Goal>>>()
 
     companion object {
+        /** Tests seulement : remplace les matchs de démonstration (ex. une longue journée de championnat). */
+        @androidx.annotation.VisibleForTesting internal var demoOverride: ((Int) -> List<Fixture>)? = null
         val zone: ZoneId = ZoneId.of("Europe/Paris")
         const val SAVE_BELOW = 10
 
@@ -240,6 +242,7 @@ class FootballRepository(
 
     /** Démonstration (sans clé) : matchs fictifs, équipes inventées. */
     fun demo(offset: Int): List<Fixture> {
+        demoOverride?.let { return it(offset) }
         val day = date(offset).atTime(21, 0).atZone(zone).toInstant().toEpochMilli()
         val ucl = Competition(2, "Ligue des champions (démo)", "World", null, null)
         val l1 = Competition(61, "Ligue 1 (démo)", "France", null, null)

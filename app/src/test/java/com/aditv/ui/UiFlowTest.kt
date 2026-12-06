@@ -265,8 +265,11 @@ abstract class UiFlowBase(private val screenshots: Boolean) {
         key(Key.DirectionUp, 2)
         key(Key.DirectionRight, 7)
         key(Key.DirectionCenter)
-        waitText("COMPTE FOURNISSEUR")
+        // Réglages en deux colonnes (comme sur la Samsung) : rubriques à gauche, « Abonnement » affichée à droite.
+        waitText("RUBRIQUES")
+        waitText("Compte fournisseur")
         waitText("éléments")
+        assertFocused("Abonnement")
         shot("10_reglages")
 
         // Retour : barre → Accueil → barre → « Quitter ADITV ? » ; Retour referme la question.
@@ -335,13 +338,23 @@ abstract class UiFlowBase(private val screenshots: Boolean) {
         key(Key.DirectionUp)
         key(Key.DirectionRight, 6)
         key(Key.DirectionCenter)
-        waitText("COMPTE FOURNISSEUR")
-        waitText("Sénégal")
-        // ↓ jusqu'aux équipes suivies (celles demandées sont cochées d'office).
-        // Les équipes demandées sont suivies d'office (coche) ; ↓ jusqu'à la section Sport pour la capture.
-        waitText("✓ FC Barcelone"); waitText("✓ Sénégal"); waitText("✓ Aston Villa")
+        waitText("RUBRIQUES")
+        // Rubrique FootAdi (8e) : clés, puis équipes suivies et rappels.
+        key(Key.DirectionDown, 7)
+        assertFocused("FootAdi")
+        // Les équipes demandées sont suivies d'office (coche).
+        waitText("✓ FC Barcelone"); waitText("✓ Aston Villa")
+        // → dans le panneau, ↓ jusqu'à la rangée des équipes, → jusqu'au Sénégal (coché), puis ← jusqu'à FC Barcelone.
+        key(Key.DirectionRight)
+        fun focusedHas(t: String) = rule.onAllNodes(hasText(t, substring = true) and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()
         var n = 0
-        while (n++ < 60 && rule.onAllNodes(hasText("FC Barcelone", substring = true) and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isEmpty()) key(Key.DirectionDown)
+        while (n++ < 20 && !focusedHas("✓ ")) key(Key.DirectionDown)
+        n = 0
+        while (n++ < 8 && !focusedHas("Sénégal")) key(Key.DirectionRight)
+        assertFocused("✓ Sénégal")
+        n = 0
+        while (n++ < 8 && !focusedHas("FC Barcelone")) key(Key.DirectionLeft)
+        assertFocused("✓ FC Barcelone")
         shot("14_reglages_sport")
     }
 
@@ -402,5 +415,6 @@ object AppPrefsReset {
     suspend fun reset() {
         val p = com.aditv.data.prefs.AppPrefs(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         p.setTextScale(100); p.setReduceMotion(false); p.setReminderLead(5); p.clearSportSeeded()
+        com.aditv.ui.settings.SettingsMemory.rubric = "abo" // rubrique des Réglages gardée en mémoire d'un test à l'autre
     }
 }

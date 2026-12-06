@@ -200,10 +200,13 @@ fun FootAdiScreen(session: Session.Active, onPlayLive: (String, String?) -> Unit
     var focused by remember { mutableStateOf<Fixture?>(null) }
     val todayChip = remember { FocusRequester() }
     val listFocus = remember { FocusRequester() }
+    // La liste des matchs elle-même (toujours présente) : ↓ depuis les jours y entre sur le dernier match choisi,
+    // ou le premier visible. Viser la 1re ligne bloquait le focus quand la liste avait défilé (ligne plus affichée).
+    val listGroup = remember { FocusRequester() }
     val selChip = remember { FocusRequester() }
-    // ↓ depuis les jours : directement sur le premier match (sinon la recherche 2D peut viser le panneau de droite).
+    // ↓ depuis les jours : directement dans la liste (sinon la recherche 2D peut viser le panneau de droite).
     val hasRows = vm.standingsMode || (!vm.fixtures.isNullOrEmpty() && vm.hasKey)
-    val toList = Modifier.focusProperties { if (hasRows) down = listFocus }
+    val toList = Modifier.focusProperties { if (hasRows) down = if (vm.standingsMode) listFocus else listGroup }
     val entry = com.aditv.ui.LocalScreenEntry.current
     com.aditv.ui.common.InitialFocus(todayChip)
     val list = vm.fixtures
@@ -244,7 +247,7 @@ fun FootAdiScreen(session: Session.Active, onPlayLive: (String, String?) -> Unit
                     list == null -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { repeat(5) { Box(Modifier.fillMaxWidth().height(52.dp).background(Aditv.Surface1, RoundedCornerShape(12.dp))) } }
                     list.isEmpty() -> StateBox(R.drawable.ic_info, vm.error?.let { "Matchs indisponibles" } ?: "Aucun match ce jour-là",
                         vm.error ?: "Aucun match des compétitions suivies (Ligue des champions, grands championnats, Ligue 2, CAN, Sénégal, France).")
-                    else -> LazyColumn(Modifier.fillMaxSize().focusRestorer(), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 30.dp, start = 3.dp, end = 3.dp, top = 3.dp)) {
+                    else -> LazyColumn(Modifier.fillMaxSize().focusRequester(listGroup).focusRestorer(), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 30.dp, start = 3.dp, end = 3.dp, top = 3.dp)) {
                         var lastComp: Long? = null
                         list.forEach { f ->
                             if (f.competition.id != lastComp) {

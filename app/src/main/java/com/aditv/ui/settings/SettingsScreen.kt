@@ -26,8 +26,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import com.aditv.ui.common.navSound
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -45,8 +55,136 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
+/** Rubrique affichée : gardée en revenant dans les Réglages ; un écran peut en demander une (FootAdi → « FootAdi »). */
+object SettingsMemory { var rubric = "abo" }
+
+/** Une rubrique des réglages : son nom dans la colonne de gauche, son contenu dans le panneau de droite. */
+private class Rubric(val id: String, val label: String, val title: String, val content: @Composable () -> Unit)
+
+/**
+ * Réglages rangés comme sur la Samsung : à gauche la liste des rubriques, à droite la rubrique choisie.
+ * Le focus sur une rubrique l'affiche ; OK ou → entre dans son panneau (premier réglage) ; ← (depuis le bord
+ * gauche du panneau) ou Retour revient sur la rubrique ; Retour depuis la liste remonte à la barre du haut.
+ */
 @Composable
 fun SettingsScreen(session: Session.Active) {
+    val rubrics = listOf(
+        Rubric("abo", "Abonnement", "Abonnement") { AccountSection(session) },
+        Rubric("prof", "Profils", "Profils") { ProfilesSection() },
+        Rubric("play", "Lecture", "Lecture : langue, qualité et moteur") {
+            PlaybackPrefsSection()
+            SubHeading("Moteur de lecture, Turbo et diagnostic")
+            EngineSection()
+        },
+        Rubric("start", "Démarrage", "Démarrage") { StartupSection() },
+        Rubric("look", "Thème et confort", "Thème et confort") { ComfortSection() },
+        Rubric("tmdb", "Affiches (TMDB)", "Affiches et informations (TMDB)") { TmdbSection() },
+        Rubric("guide", "Guide TV", "Guide TV") { GuideSection(session) },
+        Rubric("foot", "FootAdi", "FootAdi : matchs, scores et équipes suivies") {
+            FootballSection()
+            SubHeading("Équipes suivies et rappels")
+            SportSection(session)
+        },
+        Rubric("remote", "Télécommande", "Télécommande sur le téléphone") { PhoneRemoteSection() },
+        Rubric("app", "Application", "Application") { AppSection(session) },
+    )
+    var selId by remember { mutableStateOf(SettingsMemory.rubric) }
+    LaunchedEffect(selId) { SettingsMemory.rubric = selId }
+    val current = rubrics.firstOrNull { it.id == selId } ?: rubrics.first()
+    val itemFocus = remember { mutableMapOf<String, FocusRequester>() }
+    fun focusOf(id: String) = itemFocus.getOrPut(id) { FocusRequester() }
+    val pane = remember { FocusRequester() }
+    var inPane by remember { mutableStateOf(false) }
+    val paneScroll = rememberScrollState()
+    LaunchedEffect(current.id) { paneScroll.scrollTo(0) }
+    // Disposition fixe : la barre du haut reste affichée.
+    val chrome = com.aditv.ui.shell.LocalNavChrome.current
+    LaunchedEffect(Unit) { chrome.scrolled = false }
+    // Retour depuis le panneau : la rubrique en cours (Retour de nouveau : la barre du haut).
+    androidx.activity.compose.BackHandler(enabled = inPane) { runCatching { focusOf(current.id).requestFocus() } }
+    val entry = com.aditv.ui.LocalScreenEntry.current
+    val panel = Color.White.copy(alpha = 0.035f)
+
+    Column(Modifier.fillMaxSize().padding(start = 48.dp, top = 84.dp, end = 48.dp, bottom = 20.dp)) {
+        // Titre au format de l'écran En direct : les 10 rubriques tiennent sans défiler.
+        Text("Réglages", fontFamily = com.aditv.ui.theme.Outfit, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 24.sp, color = Aditv.Text)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // ---------- rubriques ----------
+            Column(Modifier.width(210.dp).fillMaxHeight().background(panel, RoundedCornerShape(9.dp)).padding(horizontal = 8.dp, vertical = 10.dp)) {
+                com.aditv.ui.design.Kicker("Rubriques", Modifier.padding(start = 6.dp))
+                Spacer(Modifier.height(6.dp))
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 3.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    rubrics.forEach { r ->
+                        val on = r.id == current.id
+                        RubricItem(
+                            r.label, on,
+                            onFocus = { if (selId != r.id) selId = r.id },
+                            onClick = { runCatching { pane.requestFocus() } },
+                            modifier = Modifier.focusRequester(focusOf(r.id))
+                                .then(if (on) Modifier.focusRequester(entry) else Modifier)
+                                .focusProperties { right = pane },
+                        )
+                    }
+                }
+            }
+            // ---------- rubrique choisie ----------
+            Column(
+                Modifier.weight(1f).fillMaxHeight().background(panel, RoundedCornerShape(9.dp))
+                    .onFocusChanged { inPane = it.hasFocus }
+                    .focusRequester(pane)
+                    // ← depuis le bord gauche du panneau : la rubrique en cours, jamais une rubrique voisine.
+                    .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Left) focusOf(current.id).requestFocus() } }
+                    .focusGroup()
+                    .verticalScroll(paneScroll)
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                com.aditv.ui.design.Kicker(current.title, color = Aditv.Text)
+                Spacer(Modifier.height(3.dp))
+                androidx.compose.runtime.key(current.id) { current.content() }
+            }
+        }
+    }
+}
+
+/** Une rubrique de la colonne de gauche : surlignée quand elle est affichée, blanche quand elle a le focus. */
+@Composable
+private fun RubricItem(label: String, on: Boolean, onFocus: () -> Unit, onClick: () -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(9.dp)
+    androidx.tv.material3.Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().heightIn(min = 30.dp).onFocusChanged { if (it.isFocused) onFocus() }.navSound(),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+            containerColor = if (on) Color.White.copy(alpha = 0.12f) else Color.Transparent,
+            contentColor = if (on) Aditv.Text else Aditv.TextSecondary,
+            focusedContainerColor = Aditv.Text, focusedContentColor = Aditv.OnLight,
+        ),
+        border = androidx.tv.material3.ClickableSurfaceDefaults.border(
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.5.dp, Aditv.Accent), shape = shape, inset = (-2).dp),
+        ),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (on) Box(Modifier.size(3.dp, 14.dp).background(Aditv.Accent, RoundedCornerShape(2.dp)))
+            if (on) Spacer(Modifier.width(8.dp))
+            Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Sous-titre à l'intérieur d'une rubrique. */
+@Composable
+private fun SubHeading(text: String) {
+    Spacer(Modifier.height(8.dp))
+    Text(text, style = MaterialTheme.typography.titleMedium, color = Aditv.Text)
+}
+
+/** Abonnement : compte fournisseur, catalogue local, copie vers une autre TV de la maison. */
+@Composable
+private fun AccountSection(session: Session.Active) {
     val c = LocalContainer.current
     val scope = rememberCoroutineScope()
     val a = session.account
@@ -56,141 +194,85 @@ fun SettingsScreen(session: Session.Active) {
     var confirmSignOut by remember { mutableStateOf(false) }
     LaunchedEffect(confirmSignOut) { if (confirmSignOut) { delay(5_000); confirmSignOut = false } }
 
-    val scroll = rememberScrollState()
-    val chrome = com.aditv.ui.shell.LocalNavChrome.current
-    val scrolled by remember { androidx.compose.runtime.derivedStateOf { scroll.value > 40 } }
-    LaunchedEffect(scrolled) { chrome.scrolled = scrolled }
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 48.dp, top = 84.dp, end = 48.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Réglages", style = MaterialTheme.typography.displaySmall, color = Aditv.Text)
-
-        Section("Profils") { ProfilesSection() }
-        Section("Télécommande sur le téléphone") { PhoneRemoteSection() }
-        if (!session.isDemo) Section("Copier vers une autre TV de la maison") { TransferSection(session) }
-        Section("Compte fournisseur") {
-            Fact("Type", if (session.isDemo) "Démo (contenu fictif, sans lecture)" else "API compatible Xtream (vérifiée à la connexion)")
-            if (!session.isDemo) {
-                val url = a.endpoint.toHttpUrlOrNull()
-                Fact("Serveur", url?.let { "${it.scheme}://${it.host}:${it.port}" } ?: a.endpoint)
-                if (url?.isHttps == false) Fact("Sécurité", "HTTP en clair accepté pour cet hôte uniquement", Aditv.Warn)
+    Text("Compte fournisseur", style = MaterialTheme.typography.titleMedium, color = Aditv.Text)
+    Fact("Type", if (session.isDemo) "Démo (contenu fictif, sans lecture)" else "API compatible Xtream (vérifiée à la connexion)")
+    if (!session.isDemo) {
+        val url = a.endpoint.toHttpUrlOrNull()
+        Fact("Serveur", url?.let { "${it.scheme}://${it.host}:${it.port}" } ?: a.endpoint)
+        if (url?.isHttps == false) Fact("Sécurité", "HTTP en clair accepté pour cet hôte uniquement", Aditv.Warn)
+        val h = com.aditv.data.account.SubscriptionHealth.assess(a)
+        Fact("Santé", h.title, when (h.level) {
+            com.aditv.data.account.SubscriptionHealth.Level.OK -> Aditv.Ok
+            com.aditv.data.account.SubscriptionHealth.Level.UNKNOWN -> Aditv.TextSecondary
+            com.aditv.data.account.SubscriptionHealth.Level.SOON -> Aditv.Warn
+            else -> Aditv.Error
+        })
+    }
+    Fact("Statut déclaré", a.status ?: "non communiqué")
+    Fact("Expiration", a.expiresAtEpochSec?.let { formatEpochDate(it) } ?: "non communiquée")
+    Fact("Connexions", a.maxConnections?.let { "$it max · ${a.activeConnections ?: "?"} en cours (au dernier contrôle)" } ?: "non communiqué")
+    a.statusCheckedAt?.let { Fact("Dernier contrôle", formatMillisDateTime(it)) }
+    statusMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Aditv.TextSecondary) }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        AditvButton("Vérifier le statut", {
+            scope.launch {
+                statusMessage = try { c.accounts.refreshStatus(); "Statut mis à jour." } catch (e: ProviderError) { e.message } catch (e: Exception) { "Erreur : ${e.javaClass.simpleName}" }
             }
-            if (!session.isDemo) {
-                val h = com.aditv.data.account.SubscriptionHealth.assess(a)
-                Fact("Santé", h.title, when (h.level) {
-                    com.aditv.data.account.SubscriptionHealth.Level.OK -> Aditv.Ok
-                    com.aditv.data.account.SubscriptionHealth.Level.UNKNOWN -> Aditv.TextSecondary
-                    com.aditv.data.account.SubscriptionHealth.Level.SOON -> Aditv.Warn
-                    else -> Aditv.Error
-                })
-            }
-            Fact("Statut déclaré", a.status ?: "non communiqué")
-            Fact("Expiration", a.expiresAtEpochSec?.let { formatEpochDate(it) } ?: "non communiquée")
-            Fact("Connexions", a.maxConnections?.let { "$it max · ${a.activeConnections ?: "?"} en cours (au dernier contrôle)" } ?: "non communiqué")
-            a.statusCheckedAt?.let { Fact("Dernier contrôle", formatMillisDateTime(it)) }
-            statusMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Aditv.TextSecondary) }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AditvButton("Vérifier le statut", modifier = Modifier.focusRequester(com.aditv.ui.LocalScreenEntry.current), onClick = {
-                    scope.launch {
-                        statusMessage = try { c.accounts.refreshStatus(); "Statut mis à jour." } catch (e: ProviderError) { e.message } catch (e: Exception) { "Erreur : ${e.javaClass.simpleName}" }
-                    }
-                })
-                AditvButton(
-                    if (confirmSignOut) "Confirmer : effacer compte et catalogue local" else "Se déconnecter",
-                    { if (confirmSignOut) scope.launch { c.playback.release(); c.accounts.signOut() } else confirmSignOut = true },
-                )
-            }
-        }
+        })
+        AditvButton(
+            if (confirmSignOut) "Confirmer : effacer compte et catalogue local" else "Se déconnecter",
+            { if (confirmSignOut) scope.launch { c.playback.release(); c.accounts.signOut() } else confirmSignOut = true },
+        )
+    }
 
-        Section("Catalogue local") {
-            // Deux synchronisations indépendantes : chaînes d'un côté, films et séries de l'autre.
-            listOf("LIVE", "MOVIE", "SERIES").forEach { t ->
-                val s = states.firstOrNull { it.type == t }
-                val run = running[com.aditv.data.provider.MediaType.valueOf(t)]
-                Fact(typeLabel(t), when {
-                    run != null -> "en cours · ${run.stage} · ${run.count} reçus"
-                    s == null -> "jamais synchronisé"
-                    s.lastError != null -> "${s.itemCount} en cache · échec le ${s.lastAttemptAt?.let(::formatMillisDateTime)} : ${s.lastError}"
-                    s.lastSuccessAt == null -> "aucun import terminé"
-                    else -> "${s.itemCount} éléments · ${s.categoryCount} catégories · ${formatMillisDateTime(s.lastSuccessAt)}"
-                }, when {
-                    run != null -> Aditv.Accent
-                    s?.lastError != null || s?.itemCount == 0 || s?.lastSuccessAt == null -> Aditv.Warn
-                    else -> Aditv.Text
-                })
-                if (run == null) s?.detail?.let { d -> Text("   import : $d", style = MaterialTheme.typography.bodySmall, color = Aditv.TextSecondary) }
-            }
-            Text("Chaînes : actualisation automatique toutes les 12 h environ (réseau requis). Films et séries : importés automatiquement une seule fois. Les titres retirés par le fournisseur sont masqués, pas supprimés. Gardez ADI TV ouvert pendant un premier import volumineux.",
-                style = MaterialTheme.typography.bodySmall, color = Aditv.TextSecondary)
-            val liveRunning = com.aditv.data.provider.MediaType.LIVE in running
-            val vodRunning = com.aditv.data.provider.MediaType.MOVIE in running || com.aditv.data.provider.MediaType.SERIES in running
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AditvButton(if (liveRunning) "Chaînes : en cours…" else "Synchroniser les chaînes", { c.syncLiveNow() }, enabled = !liveRunning)
-                AditvButton(if (vodRunning) "Films et séries : en cours…" else "Synchroniser films et séries", { c.syncVodNow() }, enabled = !vodRunning)
-            }
-            Text("Films et séries : jamais rechargés à chaque ouverture. Une mise à jour est proposée sur l'accueil toutes les 3 semaines (« Plus tard » la repousse de 3 jours). Les chaînes, plus légères, restent mises à jour automatiquement.",
-                style = MaterialTheme.typography.bodySmall, color = Aditv.TextSecondary)
-        }
+    SubHeading("Catalogue local")
+    // Deux synchronisations indépendantes : chaînes d'un côté, films et séries de l'autre.
+    listOf("LIVE", "MOVIE", "SERIES").forEach { t ->
+        val s = states.firstOrNull { it.type == t }
+        val run = running[com.aditv.data.provider.MediaType.valueOf(t)]
+        Fact(typeLabel(t), when {
+            run != null -> "en cours · ${run.stage} · ${run.count} reçus"
+            s == null -> "jamais synchronisé"
+            s.lastError != null -> "${s.itemCount} en cache · échec le ${s.lastAttemptAt?.let(::formatMillisDateTime)} : ${s.lastError}"
+            s.lastSuccessAt == null -> "aucun import terminé"
+            else -> "${s.itemCount} éléments · ${s.categoryCount} catégories · ${formatMillisDateTime(s.lastSuccessAt)}"
+        }, when {
+            run != null -> Aditv.Accent
+            s?.lastError != null || s?.itemCount == 0 || s?.lastSuccessAt == null -> Aditv.Warn
+            else -> Aditv.Text
+        })
+        if (run == null) s?.detail?.let { d -> Text("   import : $d", style = MaterialTheme.typography.bodySmall, color = Aditv.TextSecondary) }
+    }
+    Text("Chaînes : actualisation automatique toutes les 12 h environ (réseau requis). Films et séries : importés automatiquement une seule fois. Les titres retirés par le fournisseur sont masqués, pas supprimés. Gardez ADI TV ouvert pendant un premier import volumineux.",
+        style = MaterialTheme.typography.bodySmall, color = Aditv.TextSecondary)
+    val liveRunning = com.aditv.data.provider.MediaType.LIVE in running
+    val vodRunning = com.aditv.data.provider.MediaType.MOVIE in running || com.aditv.data.provider.MediaType.SERIES in running
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        AditvButton(if (liveRunning) "Chaînes : en cours…" else "Synchroniser les chaînes", { c.syncLiveNow() }, enabled = !liveRunning)
+        AditvButton(if (vodRunning) "Films et séries : en cours…" else "Synchroniser films et séries", { c.syncVodNow() }, enabled = !vodRunning)
+    }
+    Text("Films et séries : jamais rechargés à chaque ouverture. Une mise à jour est proposée sur l'accueil toutes les 3 semaines (« Plus tard » la repousse de 3 jours). Les chaînes, plus légères, restent mises à jour automatiquement.",
+        style = MaterialTheme.typography.bodySmall, color = Aditv.TextSecondary)
 
-        Section("Démarrage, thème et veille") { StartupSection() }
-        Section("Lecture : langue et qualité") {
-            PlaybackPrefsSection()
-        }
-
-        Section("Moteur de lecture, Turbo et diagnostic") {
-            EngineSection()
-        }
-
-        Section("Sport : équipes suivies et rappels") {
-            SportSection(session)
-        }
-
-        Section("Guide TV") {
-            GuideSection(session)
-        }
-
-        Section("FootAdi : matchs et scores") { FootballSection() }
-        Section("Métadonnées TMDB") {
-            TmdbSection()
-        }
-
-        Section("Accessibilité et sauvegarde") {
-            AccessSection(session)
-        }
-
-        Section("Ouverture") {
-            val introImage by c.prefs.introImageEnabled.collectAsStateWithLifecycle(true)
-            val introSound by c.prefs.introSoundEnabled.collectAsStateWithLifecycle(true)
-            Text("Logo animé de 2,4 s au démarrage à froid ; n'attend jamais le réseau, toute touche le passe. Animations réduites du système : version courte.",
-                style = MaterialTheme.typography.bodyMedium, color = Aditv.TextSecondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                AditvButton("Ouverture animée", { scope.launch { c.prefs.setIntroImage(!introImage) } }, secondaryText = if (introImage) "Activée" else "Désactivée")
-                AditvButton("Son de l'ouverture", { scope.launch { c.prefs.setIntroSound(!introSound) } }, secondaryText = if (introSound) "Activé" else "Désactivé")
-                val navSound by c.prefs.navSoundEnabled.collectAsStateWithLifecycle(true)
-                AditvButton("Son de navigation", { scope.launch { c.prefs.setNavSound(!navSound) } }, secondaryText = if (navSound) "Activé" else "Désactivé")
-            }
-        }
-
-        Section("Plantages") { CrashSection() }
-        Section("Application") {
-            UpdateCheck()
-            Fact("Version", BuildConfig.VERSION_NAME + if (BuildConfig.DEBUG) " (build de test)" else "")
-            Fact("Appareil", com.aditv.core.DeviceProfile.label + " · Android " + android.os.Build.VERSION.RELEASE)
-            Fact("Confidentialité", "Aucune télémétrie. Accès chiffrés (Android Keystore), exclus des sauvegardes et des journaux.")
-            Fact("Lecture", "Moteurs Media3 et VLC (LibVLC 3), choix Auto par défaut")
-            Fact("Licences", "Polices Outfit et Inter (OFL), LibVLC (LGPL 2.1), Media3 et ZXing (Apache 2.0) : détail dans docs/VERSIONS_ET_LICENCES.md")
-        }
+    if (!session.isDemo) {
+        SubHeading("Copier vers une autre TV de la maison")
+        TransferSection(session)
     }
 }
 
+/** Application : mise à jour, version, sauvegarde des préférences, rapports de plantage. */
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.035f), RoundedCornerShape(9.dp)).padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        com.aditv.ui.design.Kicker(title, color = Aditv.Text)
-        Spacer(Modifier.height(3.dp))
-        content()
-    }
+private fun AppSection(session: Session.Active) {
+    UpdateCheck()
+    Fact("Version", BuildConfig.VERSION_NAME + if (BuildConfig.DEBUG) " (build de test)" else "")
+    Fact("Appareil", com.aditv.core.DeviceProfile.label + " · Android " + android.os.Build.VERSION.RELEASE)
+    Fact("Confidentialité", "Aucune télémétrie. Accès chiffrés (Android Keystore), exclus des sauvegardes et des journaux.")
+    Fact("Lecture", "Moteurs Media3 et VLC (LibVLC 3), choix Auto par défaut")
+    Fact("Licences", "Polices Outfit et Inter (OFL), LibVLC (LGPL 2.1), Media3 et ZXing (Apache 2.0) : détail dans docs/VERSIONS_ET_LICENCES.md")
+    SubHeading("Sauvegarde")
+    BackupSection(session)
+    SubHeading("Plantages")
+    CrashSection()
 }
 
 @Composable
@@ -423,25 +505,12 @@ private fun EngineSection() {
     if (log.isNotEmpty()) AditvButton("Effacer le journal", { c.engineStore.clearLog(); log = emptyList() })
 }
 
-/** Taille du texte, animations réduites, export / import des préférences (sans aucun secret). */
+/** Export / import des préférences (sans aucun secret). */
 @Composable
-private fun AccessSection(session: Session.Active) {
+private fun BackupSection(session: Session.Active) {
     val c = LocalContainer.current
     val scope = rememberCoroutineScope()
-    val scale by c.prefs.textScalePercent.collectAsStateWithLifecycle(100)
-    val reduce by c.prefs.reduceMotionPref.collectAsStateWithLifecycle(false)
     var message by remember { mutableStateOf<String?>(null) }
-    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text("Taille du texte", style = MaterialTheme.typography.bodyMedium, color = Aditv.TextSecondary, modifier = Modifier.width(120.dp))
-        listOf(100 to "Normale", 115 to "Grande", 130 to "Très grande").forEach { (v, l) ->
-            com.aditv.ui.design.FilterChip(l, scale == v, { scope.launch { c.prefs.setTextScale(v) } })
-        }
-    }
-    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text("Animations", style = MaterialTheme.typography.bodyMedium, color = Aditv.TextSecondary, modifier = Modifier.width(120.dp))
-        com.aditv.ui.design.FilterChip("Normales", !reduce, { scope.launch { c.prefs.setReduceMotion(false) } })
-        com.aditv.ui.design.FilterChip("Réduites", reduce, { scope.launch { c.prefs.setReduceMotion(true) } })
-    }
     Text("Sauvegarde : préférences, équipes suivies, chaînes favorites et Ma liste (jamais vos accès ni la clé TMDB), dans ${c.backup.file.path}. Récupérable avec « adb pull ».",
         style = MaterialTheme.typography.bodyMedium, color = Aditv.TextSecondary)
     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -576,7 +645,7 @@ private fun ProfilesSection() {
     }
 }
 
-/** Au lancement : l'accueil, ou directement la dernière chaîne regardée (comme une box TV). */
+/** Au lancement : l'accueil, ou directement la dernière chaîne regardée (comme une box TV) ; logo animé d'ouverture. */
 @Composable
 private fun StartupSection() {
     val c = LocalContainer.current
@@ -587,6 +656,24 @@ private fun StartupSection() {
         com.aditv.ui.design.FilterChip("Accueil", !onLast, { scope.launch { c.prefs.setStartOnLastChannel(false) } })
         com.aditv.ui.design.FilterChip("Dernière chaîne regardée", onLast, { scope.launch { c.prefs.setStartOnLastChannel(true) } })
     }
+    Text("Avec « Dernière chaîne », le direct démarre tout seul sur la dernière chaîne du profil ; Retour ramène à l'accueil.",
+        style = MaterialTheme.typography.bodySmall, color = Aditv.TextTertiary)
+    SubHeading("Ouverture")
+    val introImage by c.prefs.introImageEnabled.collectAsStateWithLifecycle(true)
+    val introSound by c.prefs.introSoundEnabled.collectAsStateWithLifecycle(true)
+    Text("Logo animé de 2,4 s au démarrage à froid ; n'attend jamais le réseau, toute touche le passe. Animations réduites du système : version courte.",
+        style = MaterialTheme.typography.bodyMedium, color = Aditv.TextSecondary)
+    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        AditvButton("Ouverture animée", { scope.launch { c.prefs.setIntroImage(!introImage) } }, secondaryText = if (introImage) "Activée" else "Désactivée")
+        AditvButton("Son de l'ouverture", { scope.launch { c.prefs.setIntroSound(!introSound) } }, secondaryText = if (introSound) "Activé" else "Désactivé")
+    }
+}
+
+/** Thème, « Toujours là ? », écran de veille et météo, taille du texte, animations, son de navigation. */
+@Composable
+private fun ComfortSection() {
+    val c = LocalContainer.current
+    val scope = rememberCoroutineScope()
     val themeMode by c.prefs.themeMode.collectAsState("cinema")
     Text("Thème :", style = MaterialTheme.typography.bodyMedium, color = Aditv.TextSecondary)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -613,8 +700,25 @@ private fun StartupSection() {
         Modifier.widthIn(max = 420.dp), placeholder = "ex. Paris, Dakar…")
     Text("Météo Open-Meteo (gratuit, sans compte) : seul le nom de la ville est envoyé. Le prochain match de vos équipes s'affiche aussi sur l'écran de veille.",
         style = MaterialTheme.typography.bodySmall, color = Aditv.TextTertiary)
-    Text("Avec « Dernière chaîne », le direct démarre tout seul sur la dernière chaîne du profil ; Retour ramène à l'accueil.",
-        style = MaterialTheme.typography.bodySmall, color = Aditv.TextTertiary)
+    val scale by c.prefs.textScalePercent.collectAsStateWithLifecycle(100)
+    val reduce by c.prefs.reduceMotionPref.collectAsStateWithLifecycle(false)
+    val navSound by c.prefs.navSoundEnabled.collectAsStateWithLifecycle(true)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text("Taille du texte", style = MaterialTheme.typography.bodyMedium, color = Aditv.TextSecondary, modifier = Modifier.width(120.dp))
+        listOf(100 to "Normale", 115 to "Grande", 130 to "Très grande").forEach { (v, l) ->
+            com.aditv.ui.design.FilterChip(l, scale == v, { scope.launch { c.prefs.setTextScale(v) } })
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text("Animations", style = MaterialTheme.typography.bodyMedium, color = Aditv.TextSecondary, modifier = Modifier.width(120.dp))
+        com.aditv.ui.design.FilterChip("Normales", !reduce, { scope.launch { c.prefs.setReduceMotion(false) } })
+        com.aditv.ui.design.FilterChip("Réduites", reduce, { scope.launch { c.prefs.setReduceMotion(true) } })
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text("Son de navigation", style = MaterialTheme.typography.bodyMedium, color = Aditv.TextSecondary, modifier = Modifier.width(120.dp))
+        com.aditv.ui.design.FilterChip("Activé", navSound, { scope.launch { c.prefs.setNavSound(true) } })
+        com.aditv.ui.design.FilterChip("Désactivé", !navSound, { scope.launch { c.prefs.setNavSound(false) } })
+    }
 }
 
 /** Recherche manuelle d'une mise à jour (Réglages → Application). */

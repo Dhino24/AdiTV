@@ -1,1 +1,1 @@
-Correction : « Lecture impossible (ERROR_CODE_FAILED_RUNTIME_CHECK) » au zapping et à l'ouverture des chaînes depuis la 0.23.0.
+FootAdi : la navigation dans les matchs ne se bloque plus (après un retour ou en revenant d'un match). Réglages rangés comme sur la Samsung : rubriques à gauche (Abonnement, Profils, Lecture, Démarrage, Thème et confort, Affiches, Guide TV, FootAdi, Télécommande, Application), réglages à droite.

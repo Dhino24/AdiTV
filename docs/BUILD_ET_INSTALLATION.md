@@ -39,7 +39,7 @@ Mise à jour : `adb install -r` sur un APK signé avec la **même clé** conserv
 
 ## Clé TMDB (facultative)
 1. Créer un compte gratuit sur themoviedb.org, puis **Paramètres du compte → API** : demander une clé (usage personnel).
-2. Dans ADITV : **Réglages → Métadonnées TMDB**, saisir la *clé API* (v3) ou le *jeton d'accès en lecture* (v4), puis **Enregistrer et tester**.
+2. Dans ADITV : **Réglages → Affiches (TMDB)**, saisir la *clé API* (v3) ou le *jeton d'accès en lecture* (v4), puis **Enregistrer et tester**.
 Plus simple : **Depuis mon téléphone** affiche un QR code ; scanner avec le téléphone (même Wi-Fi que la Stick), coller la clé dans la page qui s'ouvre, Envoyer, puis **Enregistrer et tester** sur la TV. Même principe sur l'écran de connexion pour l'adresse, l'identifiant et le mot de passe du fournisseur.
 La clé est chiffrée sur la Stick. Sans clé, les fiches affichent uniquement les informations du fournisseur.
 
@@ -66,7 +66,7 @@ La version de test (`*-debug.apk`, identifiant `com.aditv.app.debug`) suffit pou
    ```
 3. `./gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk`.
 
-La version finale s'installe **à côté** de la version de test (identifiant différent) : comptes et préférences ne sont pas partagés. Utilise **Réglages → Accessibilité et sauvegarde → Exporter** puis **Importer** pour reprendre préférences, équipes suivies, favoris et Ma liste (jamais les accès ni la clé TMDB). Fichier : `Android/data/com.aditv.app[.debug]/files/aditv-preferences.json` (`adb pull` pour le copier).
+La version finale s'installe **à côté** de la version de test (identifiant différent) : comptes et préférences ne sont pas partagés. Utilise **Réglages → Application → Sauvegarde → Exporter** puis **Importer** pour reprendre préférences, équipes suivies, favoris et Ma liste (jamais les accès ni la clé TMDB). Fichier : `Android/data/com.aditv.app[.debug]/files/aditv-preferences.json` (`adb pull` pour le copier).
 
 Garde toujours la même clé : une mise à jour signée avec une autre clé est refusée par la Fire TV.
 

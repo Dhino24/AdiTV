@@ -86,6 +86,7 @@ import com.aditv.ui.browse.BrowseScreen
 import com.aditv.ui.design.PillButton
 import com.aditv.ui.home.HomeScreen
 import com.aditv.ui.search.SearchScreen
+import com.aditv.ui.settings.SettingsMemory
 import com.aditv.ui.settings.SettingsScreen
 import com.aditv.ui.theme.Aditv
 import com.aditv.ui.theme.Outfit
@@ -277,7 +278,7 @@ fun Shell(session: Session.Active) {
                     composable("home") { Entry(entries, "home") { HomeScreen(accountId, session.isDemo, onOpen = openItem, onPlay = play, onPlayLive = playLive, onFoot = { go("foot") }) } }
                     composable("search") { Entry(entries, "search") { SearchScreen(accountId, onOpen = openItem, onPlayLive = { playLive(it, "all") }) } }
                     composable("live") { Entry(entries, "live") { com.aditv.ui.live.LiveScreen(session, onPlayLive = playLive, onGuide = { nav.navigate("guide") }) } }
-                    composable("foot") { Entry(entries, "foot") { com.aditv.ui.foot.FootAdiScreen(session, onPlayLive = playLive, onSettings = { go("settings") }) } }
+                    composable("foot") { Entry(entries, "foot") { com.aditv.ui.foot.FootAdiScreen(session, onPlayLive = playLive, onSettings = { SettingsMemory.rubric = "foot"; go("settings") }) } }
                     composable("guide") { com.aditv.ui.guide.GuideScreen(session, onPlayLive = playLive, onPlay = play, onOpen = openItem) }
                     composable("movies") { Entry(entries, "movies") { com.aditv.ui.cinema.CinemaBrowseScreen(accountId, MediaType.MOVIE, onOpen = openItem, onBrowseAll = { nav.navigate("grid/MOVIE") }) } }
                     composable("series") { Entry(entries, "series") { com.aditv.ui.cinema.CinemaBrowseScreen(accountId, MediaType.SERIES, onOpen = openItem, onBrowseAll = { nav.navigate("grid/SERIES") }) } }

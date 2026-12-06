@@ -3,31 +3,31 @@
 À faire avec la version installée, télécommande en main. Noter OK / KO et une remarque.
 
 ## Démarrage et navigation
-- [ ] Ouverture animée (logo + son), toute touche la passe ; Réglages → Ouverture : image et son désactivables.
+- [ ] Ouverture animée (logo + son), toute touche la passe ; Réglages → Démarrage → Ouverture : image et son désactivables.
 - [ ] Barre haute : ↑ depuis l'accueil monte sur « Accueil », ↓ revient sur l'élément quitté.
 - [ ] Retour : contenu → barre → Accueil → « Quitter ADITV ? ».
-- [ ] Textes lisibles à 3 m (sinon Réglages → Accessibilité → Grande).
+- [ ] Textes lisibles à 3 m (sinon Réglages → Thème et confort → Taille du texte → Grande).
 
 ## Saisie depuis le téléphone (QR code)
 - [ ] Connexion → « Saisir depuis mon téléphone (QR code) » : le QR s'affiche avec une adresse et un code à 4 chiffres.
 - [ ] Le téléphone (même Wi-Fi) scanne le QR : la page ADITV s'ouvre ; envoyer les accès → « C'est reçu », les champs de la TV sont remplis, focus sur « Tester la connexion ».
 - [ ] Sans QR : taper l'adresse affichée dans le navigateur du téléphone, puis le code à 4 chiffres.
-- [ ] Réglages → TMDB → « Depuis mon téléphone » : coller la clé, puis « Enregistrer et tester ».
+- [ ] Réglages → Affiches (TMDB) → « Depuis mon téléphone » : coller la clé, puis « Enregistrer et tester ».
 - [ ] Si la page ne s'ouvre pas : noter le modèle de box Internet (certaines isolent les appareils Wi-Fi entre eux, « isolation client » / réseau invité).
 
 ## Plantages
-- [ ] Après une fermeture inattendue : Réglages → Plantages → « Voir sur mon téléphone (QR code) », copier le rapport et l'envoyer.
+- [ ] Après une fermeture inattendue : Réglages → Application → Plantages → « Voir sur mon téléphone (QR code) », copier le rapport et l'envoyer.
 - [ ] Noter ce qui se passait (écran, chaîne ou film, moteur VLC/Media3, Turbo, durée depuis l'ouverture).
 
 ## Catalogue
-- [ ] Films et séries présents (Réglages → Catalogue local : nombres d'éléments).
+- [ ] Films et séries présents (Réglages → Abonnement → Catalogue local : nombres d'éléments).
 - [ ] Top 10 films et séries affichés (clé TMDB), ouvrent la bonne fiche.
 - [ ] Fiche film : Lecture / Reprendre, Bande-annonce, Ma liste, Versions.
 - [ ] Fiche série : saisons, épisodes, reprise de l'épisode en cours.
 
 ## Sport
 - [ ] Rangée « Sport en direct » (chaînes françaises) sous l'affiche ; ↑/↓ dans le lecteur passe de l'une à l'autre.
-- [ ] Réglages → Sport : FC Barcelone, Real Madrid, PSG, Manchester City, Aston Villa, Sénégal cochés.
+- [ ] Réglages → FootAdi → Équipes suivies : FC Barcelone, Real Madrid, PSG, Manchester City, Aston Villa, Sénégal cochés.
 - [ ] Rangée « Matchs à venir » quand le guide contient leurs matchs ; rappel automatique visible (cloche).
 - [ ] « Me rappeler » sur un programme à venir du guide ; bandeau à l'heure (Menu ≡ pour regarder), y compris pendant une lecture.
 - [ ] ADITV fermée : notification à l'heure du rappel ; la choisir ouvre la chaîne.
@@ -42,8 +42,8 @@
 - [ ] Audio et sous-titres ; Version (position conservée).
 - [ ] Moteur : Auto / Media3 / VLC mémorisé pour le contenu ; un flux refusé par Media3 bascule une fois vers VLC (message affiché).
 - [ ] Statistiques (mesuré / estimé / déclaré / N/D) pour chaque moteur.
-- [ ] Turbo : comparer les interruptions avec et sans Turbo sur une même chaîne (Réglages → Diagnostic de lecture). Gain mesuré : ………
+- [ ] Turbo : comparer les interruptions avec et sans Turbo sur une même chaîne (Réglages → Lecture → Moteur de lecture, Turbo et diagnostic). Gain mesuré : ………
 - [ ] Minuterie de veille : 15 min, fin du programme ; avertissement 60 s avant, une touche prolonge.
 
 ## Sauvegarde
-- [ ] Réglages → Exporter, puis Importer après réinstallation : préférences, équipes, favoris, Ma liste retrouvés ; aucun accès exporté.
+- [ ] Réglages → Application → Sauvegarde → Exporter, puis Importer après réinstallation : préférences, équipes, favoris, Ma liste retrouvés ; aucun accès exporté.

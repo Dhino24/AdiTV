@@ -74,13 +74,13 @@ Charte couleurs : `docs/ADI_TV_CHARTE_COULEURS.md` (noir bleuté profond, turquo
 | ≈ 3,8 – 4,39 s | fondu final, puis le menu |
 
 - Uniquement au démarrage à froid. N'attend jamais le réseau. Une touche passe l'ouverture et coupe le son.
-- Image et son désactivables séparément (Réglages → Ouverture). Avec les animations réduites : logo fixe.
+- Image et son désactivables séparément (Réglages → Démarrage → Ouverture). Avec les animations réduites : logo fixe.
 
 ### Son de navigation
 - Petit « tic » doux et original (synthétisé pour le projet), joué **seulement quand la sélection se déplace à la télécommande**. Jamais au chargement d'un écran, ni en butée.
 - Son de validation un peu plus rond sur OK.
 - Cadence limitée quand une touche est maintenue.
-- Désactivable : Réglages → Ouverture → Son de navigation.
+- Désactivable : Réglages → Thème et confort → Son de navigation.
 
 ---
 
@@ -185,22 +185,22 @@ Charte couleurs : `docs/ADI_TV_CHARTE_COULEURS.md` (noir bleuté profond, turquo
 ### Ma liste
 - Filtres Tout / Films / Séries / Chaînes favorites. État vide avec raccourcis.
 
-### Réglages (sections)
+### Réglages (rubriques, comme sur la Samsung V2 — depuis 0.24.0)
 
-| Section | Contenu |
+Deux colonnes : à gauche la liste « Rubriques », à droite la rubrique choisie. Le focus sur une rubrique l'affiche ; OK ou → entre dans son panneau (premier réglage) ; ← depuis le bord gauche du panneau ou Retour revient sur la rubrique en cours (jamais sur une voisine) ; Retour depuis la liste remonte à la barre du haut. La rubrique consultée est gardée en revenant dans les Réglages ; « Ouvrir les réglages » de FootAdi ouvre directement la rubrique FootAdi.
+
+| Rubrique | Contenu |
 |---|---|
-| Compte fournisseur | statut, expiration, connexions |
-| Catalogue local | nombres d'éléments, mode d'import, erreurs ; synchroniser les chaînes / les films et séries |
-| Lecture | langue préférée (VF / VOSTFR / VO), qualité maximale (4K / 1080p / 720p), flux adaptatifs (débit max / adapté au réseau), fréquence de l'écran |
-| Moteur, Turbo et diagnostic | choix par défaut, Turbo par défaut, journal des 20 dernières sessions |
-| FootAdi | clé API-Football (matchs) et clé football-data.org (classements), par QR code aussi, test, suppression |
-| Sport | équipes et compétitions suivies, délai des rappels, liste des rappels |
+| Abonnement | compte fournisseur (statut, santé, expiration, connexions, vérifier, se déconnecter) ; catalogue local (nombres d'éléments, mode d'import, erreurs, synchroniser) ; copier vers une autre TV de la maison |
+| Profils | profils (liste, progression, favoris propres), ajouter, renommer, supprimer |
+| Lecture | langue préférée (VF / VOSTFR / VO), qualité maximale (4K / 1080p / 720p), flux adaptatifs, fréquence de l'écran ; moteur par défaut, Turbo par défaut, journal des dernières sessions |
+| Démarrage | accueil ou dernière chaîne au lancement ; ouverture animée (image, son) |
+| Thème et confort | thème (Cinéma / Nuit OLED / Automatique), « Toujours là ? », écran de veille et ville météo, taille du texte, animations réduites, son de navigation |
+| Affiches (TMDB) | clé personnelle (aussi saisissable par QR code), cache |
 | Guide TV | sources XMLTV, actualisation, couverture, décalages |
-| Métadonnées TMDB | clé personnelle (aussi saisissable par QR code), cache |
-| Accessibilité et sauvegarde | taille du texte, animations réduites, export / import des préférences (sans aucun secret) |
-| Ouverture | image, son de l'ouverture, son de navigation |
-| Plantages | rapports, à lire sur le téléphone par QR code |
-| Application | version, appareil, confidentialité, licences |
+| FootAdi | clé API-Football (matchs) et clé football-data.org (classements), par QR code aussi, test, suppression ; équipes et compétitions suivies, délai des rappels, liste des rappels |
+| Télécommande | télécommande sur le téléphone (QR code, adresse et code) |
+| Application | rechercher une mise à jour, version, appareil, licences ; sauvegarde (export / import sans aucun secret) ; rapports de plantage |
 
 ---
 

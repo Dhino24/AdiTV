@@ -49,7 +49,7 @@ La première fois, la Fire TV demande d'autoriser ADI TV : **Paramètres → Ma 
 ## 6. Plusieurs TV à la maison ?
 
 Sur la nouvelle TV, à l'écran de connexion : **« Recevoir d'une autre TV »** — elle affiche une adresse et un code.
-Sur la TV déjà configurée : **Réglages → Copier vers une autre TV de la maison** → saisissez l'adresse et le code → **Envoyer**.
+Sur la TV déjà configurée : **Réglages → Abonnement → Copier vers une autre TV de la maison** → saisissez l'adresse et le code → **Envoyer**.
 L'abonnement et les clés sont copiés (même Wi-Fi). À réserver à **vos** TV : ce sont vos accès.
 
 ## 7. En cas de souci
