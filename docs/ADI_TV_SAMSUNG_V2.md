@@ -223,7 +223,8 @@ Ces choix sont faits pour garder la fluidité et la lisibilité :
 - Testée dans un navigateur Chromium (1920×1080, processeur ralenti ×6 pour la fluidité), **pas encore sur la
   QE55Q65R** au moment de la livraison. Merci de signaler toute saccade ou tout écran qui ne réagit pas comme décrit.
 - **Saisie par QR code** : elle repose sur un petit service intégré à l'appli, qui ouvre la page sur le réseau local.
-  Cette technique est utilisée par d'autres applis Samsung, mais elle n'a **pas encore été essayée sur la QE55Q65R**.
+  Cette technique est utilisée par d'autres applis Samsung. **Elle fonctionne sur la QE55Q65R depuis la 2.3.3**
+  (confirmé par Adama le 6 décembre 2026).
   - Si le QR code n'apparaît pas, la TV affiche « La saisie depuis le téléphone n'a pas pu démarrer sur cette TV ».
   - Si le téléphone n'arrive pas à ouvrir la page, vérifiez qu'il est sur le même Wi-Fi que la TV (pas en 4G/5G).
   - Dans ces deux cas, la saisie à la télécommande fonctionne comme avant. Merci de signaler ce que vous voyez.
@@ -237,7 +238,7 @@ Ces choix sont faits pour garder la fluidité et la lisibilité :
     Invalid AppControlData value, associated with key: ip) ». L'appli envoyait au service l'adresse IP de la TV, et
     cette adresse était vide. La TV refuse toute valeur vide et ne lançait donc pas le service. L'adresse n'est plus
     envoyée quand elle est inconnue : le service la trouve lui-même. L'appli essaie aussi de la lire par les réglages
-    réseau de la TV. Le correctif n'a pas encore été essayé sur la TV.
+    réseau de la TV. **Confirmé sur la QE55Q65R : « Ça marche ».**
 - **Multiplex 2.3.0** : choix, recherche, zapping et menu testés dans le navigateur avec 126 chaînes simulées ; la
   méthode « image composée par le PC » testée avec ADI TV Web. Pas encore essayé sur la QE55Q65R.
 - **Notes OMDb et Trakt (2.2.0, connexion Trakt 2.3.1)** : testés avec des copies simulées des services OMDb et

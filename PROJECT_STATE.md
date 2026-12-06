@@ -422,3 +422,4 @@ Recette sur la Stick (`docs/RECETTE.md`), puis corrections selon les retours d'A
   - `PHONE.call()` omet toute donnée vide ou nulle. Le service trouve l'adresse locale lui-même (`os.networkInterfaces()`) ; `ip` n'était qu'un secours.
   - Secours supplémentaire : `tizen.systeminfo` `WIFI_NETWORK` / `ETHERNET_NETWORK` → `ipAddress`, lu à l'ouverture (`watchIp`).
   - Test : la fausse API Tizen de `tizen_phone.js` refuse maintenant les valeurs vides, comme la TV. Avec la 2.3.2, le test échoue comme sur la TV (pas de QR code) ; avec la 2.3.3, il passe. Nouvelle vérification « ip omise » : `tizen_phone.js` passe à 38. Toutes les suites vertes. **Non testé sur la TV physique.** Si une autre étape bloque ensuite, la ligne « Détail technique » le dira.
+  - **Confirmé sur la TV physique (QE55Q65R) par Adama le 6/12/2026 : « Ça marche »** : la saisie depuis le téléphone (QR code) fonctionne en 2.3.3.
