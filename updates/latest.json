@@ -1,15 +1,15 @@
 {
-  "versionCode": 56,
-  "versionName": "0.23.1",
-  "notes": "Correction : « Lecture impossible (ERROR_CODE_FAILED_RUNTIME_CHECK) » au zapping et à l'ouverture des chaînes depuis la 0.23.0.",
+  "versionCode": 57,
+  "versionName": "0.24.0",
+  "notes": "FootAdi : la navigation dans les matchs ne se bloque plus (après un retour ou en revenant d'un match). Réglages rangés comme sur la Samsung : rubriques à gauche (Abonnement, Profils, Lecture, Démarrage, Thème et confort, Affiches, Guide TV, FootAdi, Télécommande, Application), réglages à droite.",
   "cube": {
-    "url": "https://github.com/dhino24/aditv/releases/download/v0.23.1/ADITV-cube.apk",
-    "sha256": "b16483fd1a89b451c32434de56956c1eb6d8ce7ec79428144b2df4bac9213a24",
-    "size": 27357459
+    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.0/ADITV-cube.apk",
+    "sha256": "8df39643a98cfb29559bc746a07bdff8010a1358340118d47866788b6467ee5a",
+    "size": 27364619
   },
   "stick": {
-    "url": "https://github.com/dhino24/aditv/releases/download/v0.23.1/ADITV-stick.apk",
-    "sha256": "a4fd13843403d87307b78fc791867a7f517a2185c6e059a641572c6199636735",
-    "size": 24763179
+    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.0/ADITV-stick.apk",
+    "sha256": "eea3d77bf872a56e01030e42b16c164fc21eaf6fe65c18cfcb8c522bb4e52416",
+    "size": 24768795
   }
 }
