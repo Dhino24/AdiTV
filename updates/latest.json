@@ -1,15 +1,15 @@
 {
-  "versionCode": 59,
-  "versionName": "0.24.2",
-  "notes": "Correctif des fermetures brusques (Stick) : quand une équipe suivie joue dans les 3 heures, l'encart « Soir de match » de l'accueil cherchait la chaîne du match en rangeant toutes les chaînes sur l'écran ; la Stick se figeait plus de 5 s et Fire OS fermait ADI TV. Ce calcul se fait maintenant en arrière-plan (accueil, Multiplex, zapping des chaînes sport). Rapport de plantage : la page Résumé montre où l'écran était bloqué.",
+  "versionCode": 60,
+  "versionName": "0.24.3",
+  "notes": "Logos des chaînes : beaucoup de fournisseurs les donnent en HTTP sur un autre serveur que le leur, et ADI TV les refusait. Ils sont maintenant chargés en HTTPS quand le serveur le permet, sinon en HTTP (jamais une adresse contenant vos accès). Les logos du guide TV complètent aussi le Guide TV et la rangée Sport en direct, et apparaissent dès que le guide est téléchargé. Nouveau : Réglages → Application → « Vérifier les logos ».",
   "cube": {
-    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.2/ADITV-cube.apk",
-    "sha256": "0eab2fc3793da2d87e026f25c5b4efd6b6345b821e60c55e2bc41fc5aff786f8",
-    "size": 27375267
+    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.3/ADITV-cube.apk",
+    "sha256": "6806e47b9750118fbdcaf5386adfb3e18f518bdfcd998e98e5544af5fb9a8018",
+    "size": 27383803
   },
   "stick": {
-    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.2/ADITV-stick.apk",
-    "sha256": "b09e6b1c70b770b811a863117f80b805f0caa6d740e7cfecffa5e0d4ba422331",
-    "size": 24771783
+    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.3/ADITV-stick.apk",
+    "sha256": "c1a646184cbbb43654260bb557e5a44002134181a81baa9e5aeecdca5390c6c6",
+    "size": 24774067
   }
 }
