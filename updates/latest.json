@@ -1,15 +1,15 @@
 {
-  "versionCode": 58,
-  "versionName": "0.24.1",
-  "notes": "Plantages : le rapport s'affiche maintenant directement sur la TV, page par page, pour le prendre en photo (Réglages → Application → Plantages) : plus besoin que le téléphone joigne la TV. Aide ajoutée sous les QR codes quand le téléphone n'ouvre pas la page.",
+  "versionCode": 59,
+  "versionName": "0.24.2",
+  "notes": "Correctif des fermetures brusques (Stick) : quand une équipe suivie joue dans les 3 heures, l'encart « Soir de match » de l'accueil cherchait la chaîne du match en rangeant toutes les chaînes sur l'écran ; la Stick se figeait plus de 5 s et Fire OS fermait ADI TV. Ce calcul se fait maintenant en arrière-plan (accueil, Multiplex, zapping des chaînes sport). Rapport de plantage : la page Résumé montre où l'écran était bloqué.",
   "cube": {
-    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.1/ADITV-cube.apk",
-    "sha256": "be0cd225c7683e58f7a99a6937bccd8f6d20b50a4adf382a57b07411d2f8d445",
-    "size": 27373163
+    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.2/ADITV-cube.apk",
+    "sha256": "0eab2fc3793da2d87e026f25c5b4efd6b6345b821e60c55e2bc41fc5aff786f8",
+    "size": 27375267
   },
   "stick": {
-    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.1/ADITV-stick.apk",
-    "sha256": "e83f86f707f47f9af0aa9e04869620dc61a1d9543a6ac0858e2d4c51a4a69362",
-    "size": 24770999
+    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.2/ADITV-stick.apk",
+    "sha256": "b09e6b1c70b770b811a863117f80b805f0caa6d740e7cfecffa5e0d4ba422331",
+    "size": 24771783
   }
 }
