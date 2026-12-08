@@ -200,7 +200,7 @@ Deux colonnes : à gauche la liste « Rubriques », à droite la rubrique choisi
 | Guide TV | sources XMLTV, actualisation, couverture, décalages |
 | FootAdi | clé API-Football (matchs) et clé football-data.org (classements), par QR code aussi, test, suppression ; équipes et compétitions suivies, délai des rappels, liste des rappels |
 | Télécommande | télécommande sur le téléphone (QR code, adresse et code) |
-| Application | rechercher une mise à jour, version, appareil, licences ; sauvegarde (export / import sans aucun secret) ; rapports de plantage |
+| Application | rechercher une mise à jour, version, appareil, licences ; sauvegarde (export / import sans aucun secret) ; rapports de plantage (affichés sur la TV page par page pour une photo, ou sur le téléphone par QR code) |
 
 ---
 

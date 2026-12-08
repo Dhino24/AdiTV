@@ -536,16 +536,20 @@ private fun CrashSection() {
             )
         }
     }
+    var viewing by remember { mutableStateOf<String?>(null) }
+    viewing?.let { CrashReportViewer(it, onClose = { viewing = null }) }
     if (reports.isEmpty()) {
         Fact("État", "Aucun plantage enregistré.")
         return
     }
     Fact("Enregistrés", "${reports.size} (les 5 derniers sont conservés)", Aditv.Warn)
-    reports.take(3).forEach { r -> Text(r.title, style = MaterialTheme.typography.bodyMedium, color = Aditv.Text) }
     Text(
-        "Ouvrez le rapport sur votre téléphone, copiez-le et envoyez-le pour diagnostic. Aucun accès ni adresse de flux n'y figure.",
+        "Le plus simple : choisissez un rapport pour l'afficher sur la TV, puis photographiez chaque page avec votre téléphone (la 1re page résume l'essentiel). " +
+            "Ou ouvrez-les sur le téléphone pour copier le texte (même Wi-Fi que la TV). Aucun accès ni adresse de flux n'y figure.",
         style = MaterialTheme.typography.bodySmall, color = Aditv.TextSecondary,
     )
+    // Le plus récent d'abord : un bouton par rapport, affiché en plein écran sur la TV.
+    reports.take(3).forEach { r -> AditvButton(r.title, { viewing = r.text }, secondaryText = "Afficher sur la TV") }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         AditvButton("Voir sur mon téléphone (QR code)", { shown = reports.joinToString("\n\n==========\n\n") { it.text } })
         AditvButton("Effacer les rapports", { com.aditv.core.CrashReporter.clear(); reports = emptyList() })

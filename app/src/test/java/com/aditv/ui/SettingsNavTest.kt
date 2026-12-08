@@ -207,4 +207,37 @@ class SettingsNavTest {
         waitText("Clé API-Football")
         assertEquals("FootAdi", focusedText())
     }
+
+    /** Plantages : le rapport s'affiche sur la TV, page par page (à photographier), sans passer par le téléphone. */
+    @Test fun crashReportShownOnTv() {
+        com.aditv.core.CrashReporter.clear()
+        runCatching { error("essai d'affichage") }.exceptionOrNull()!!.let { com.aditv.core.CrashReporter.record(Thread.currentThread(), it) }
+        try {
+            openSettings()
+            key(Key.DirectionDown, 9)
+            assertEquals("Application", focusedText())
+            key(Key.DirectionRight)
+            var n = 0
+            while (n++ < 20 && !focusedText().contains("Afficher sur la TV")) key(Key.DirectionDown)
+            assertTrue("↓ jusqu'au rapport (focus : ${focusedText()})", focusedText().contains("IllegalStateException"))
+            key(Key.DirectionCenter)
+            waitText("Rapport de plantage · Résumé")
+            waitText("Page 1 / ")
+            waitText("java.lang.IllegalStateException: essai d'affichage")
+            // ↓ dans la fenêtre du rapport : page suivante (rapport complet).
+            fun dialogKey(k: Key) {
+                rule.onAllNodes(androidx.compose.ui.test.isRoot()).let { r -> r[r.fetchSemanticsNodes().size - 1] }.performKeyInput { pressKey(k) }
+                idle(400); rule.waitForIdle()
+            }
+            dialogKey(Key.DirectionDown)
+            waitText("Page 2 / ")
+            dialogKey(Key.DirectionUp)
+            waitText("Page 1 / ")
+            dialogKey(Key.Back)
+            rule.waitUntil(5_000) { idle(); !shown("Rapport de plantage ·") }
+            assertTrue("Retour : de nouveau sur le rapport (focus : ${focusedText()})", focusedText().contains("Afficher sur la TV"))
+        } finally {
+            com.aditv.core.CrashReporter.clear()
+        }
+    }
 }

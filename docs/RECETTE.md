@@ -16,7 +16,7 @@
 - [ ] Si la page ne s'ouvre pas : noter le modèle de box Internet (certaines isolent les appareils Wi-Fi entre eux, « isolation client » / réseau invité).
 
 ## Plantages
-- [ ] Après une fermeture inattendue : Réglages → Application → Plantages → « Voir sur mon téléphone (QR code) », copier le rapport et l'envoyer.
+- [ ] Après une fermeture inattendue : Réglages → Application → Plantages → choisir le rapport (« Afficher sur la TV ») et photographier les pages, ou « Voir sur mon téléphone (QR code) » et copier le texte.
 - [ ] Noter ce qui se passait (écran, chaîne ou film, moteur VLC/Media3, Turbo, durée depuis l'ouverture).
 
 ## Catalogue

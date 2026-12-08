@@ -1,1 +1,1 @@
-FootAdi : la navigation dans les matchs ne se bloque plus (après un retour ou en revenant d'un match). Réglages rangés comme sur la Samsung : rubriques à gauche (Abonnement, Profils, Lecture, Démarrage, Thème et confort, Affiches, Guide TV, FootAdi, Télécommande, Application), réglages à droite.
+Plantages : le rapport s'affiche maintenant directement sur la TV, page par page, pour le prendre en photo (Réglages → Application → Plantages) : plus besoin que le téléphone joigne la TV. Aide ajoutée sous les QR codes quand le téléphone n'ouvre pas la page.

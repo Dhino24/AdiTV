@@ -125,6 +125,14 @@ fun RemoteEntryPanel(
                                 "Elle se ferme après l'envoi, au bout de 10 minutes ou après 5 essais faux.",
                             style = MaterialTheme.typography.bodySmall, color = Aditv.TextTertiary,
                         )
+                        Spacer(Modifier.height(8.dp))
+                        // Cas fréquent : téléphone en 4G, ou box qui isole les appareils (réseau invité, box 4G).
+                        Text(
+                            "Rien ne s'ouvre sur le téléphone ? Il doit être sur le même Wi-Fi que la TV : coupez ses données mobiles et réessayez. " +
+                                "Certaines box (4G, réseau invité) empêchent les appareils de se joindre : " +
+                                (if (form.readOnlyText != null) "fermez et choisissez plutôt « Afficher sur la TV »." else "saisissez alors à la télécommande."),
+                            style = MaterialTheme.typography.bodySmall, color = Aditv.Warn,
+                        )
                     }
                     state is RemoteEntryServer.State.Closed -> Text(state.reason, style = MaterialTheme.typography.bodyLarge, color = Aditv.Warn)
                     server == null && resolved -> Text(
