@@ -22,8 +22,8 @@ android {
         applicationId = "com.aditv.app"
         minSdk = 25
         targetSdk = 34
-        versionCode = 59
-        versionName = "0.24.2"
+        versionCode = 60
+        versionName = "0.24.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

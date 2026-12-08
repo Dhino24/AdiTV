@@ -41,8 +41,17 @@ class HttpClients {
         .addNetworkInterceptor(CleartextGate(blockCrossHostRedirects = false))
         .build()
 
-    /** Images (logos, affiches) : pas d'identifiants, redirections permises mais HTTP toujours filtré. */
-    val images: OkHttpClient = base.newBuilder()
+    /** Sources externes du guide TV (XMLTV) : HTTP seulement vers un hôte consenti, comme avant. */
+    val external: OkHttpClient = base.newBuilder()
         .addNetworkInterceptor(CleartextGate(blockCrossHostRedirects = false))
+        .build()
+
+    /**
+     * Images (logos, affiches) : HTTPS d'abord ; HTTP en secours seulement pour une adresse sans accès
+     * (logos des chaînes souvent en HTTP chez un autre hôte que le fournisseur). Voir [ImageHttpsFirst].
+     */
+    val images: OkHttpClient = base.newBuilder()
+        .addInterceptor(ImageHttpsFirst())
+        .addNetworkInterceptor(ImageGate())
         .build()
 }

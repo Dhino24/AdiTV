@@ -27,6 +27,8 @@ import org.robolectric.annotation.Config
 class LiveCatalogThreadTest {
     private val app: AditvApp = ApplicationProvider.getApplicationContext()
 
+    private fun <T> assertNotNullAndGet(v: T?): T { assertNotNull("chaîne de démo sans logo attendue", v); return v!! }
+
     private fun demoAccount(): String = runBlocking {
         app.container.accounts.startDemo()
         (app.container.accounts.session.value as Session.Active).account.id
@@ -51,5 +53,24 @@ class LiveCatalogThreadTest {
         runBlocking { Broadcasts.find(app.container, id, f) }
         assertNotNull(LiveCatalog.lastBuildThread)
         assertNotSame(main, LiveCatalog.lastBuildThread)
+    }
+
+    /** Guide téléchargé après le premier rangement : ses logos doivent apparaître sans redémarrer l'appli. */
+    @Test fun guideLogosArrivingLaterShowUp() {
+        val id = demoAccount()
+        val c = app.container
+        runBlocking { c.sync.run(id, (c.accounts.session.value as Session.Active).adapter, listOf(com.aditv.data.provider.MediaType.LIVE)) }
+        LiveCatalog.invalidate()
+        val before = runBlocking { LiveCatalog.placed(c, id) }
+        val ch = assertNotNullAndGet(before.map { it.first }.firstOrNull { it.imageUrl == null && it.epgChannelId != null })
+        runBlocking {
+            val src = c.db.live().insertSource(com.aditv.data.db.EpgSourceEntity(accountId = id, kind = "url", url = "https://guide.example/epg.xml", label = "test", priority = 1))
+            c.db.live().upsertEpgChannels(listOf(com.aditv.data.db.EpgChannelEntity(src, id, ch.epgChannelId!!, "Chaîne", "chaine", "https://logos.example/tf1.png")))
+        }
+        val after = runBlocking { LiveCatalog.placed(c, id) }
+        assertTrue("logo du guide repris : ${after.first { it.first.id == ch.id }.first.imageUrl}",
+            after.first { it.first.id == ch.id }.first.imageUrl == "https://logos.example/tf1.png")
+        val guideRow = runBlocking { LiveCatalog.withGuideLogos(c, id, listOf(ch)) }.single()
+        assertTrue(guideRow.imageUrl == "https://logos.example/tf1.png")
     }
 }

@@ -77,6 +77,10 @@ interface LiveDao {
     @Query("SELECT * FROM epg_channels WHERE accountId = :accountId AND iconUrl IS NOT NULL")
     suspend fun epgChannelsWithIcon(accountId: String): List<EpgChannelEntity>
 
+    /** Nombre de logos du guide TV : l'index du Direct est refait quand le guide en apporte. */
+    @Query("SELECT COUNT(*) FROM epg_channels WHERE accountId = :accountId AND iconUrl IS NOT NULL")
+    suspend fun epgIconCount(accountId: String): Int
+
     /** Programmes à venir ou en cours dont le titre ou la catégorie contient l'un des mots (Ligue des champions…). */
     @Query(
         """SELECT * FROM programmes WHERE accountId = :accountId AND endUtc > :now AND startUtc < :until

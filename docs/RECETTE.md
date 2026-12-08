@@ -21,6 +21,10 @@
 - [ ] Écran figé (version 0.24.2 et suivantes) : la page « Résumé » montre « Écran bloqué dans : » et la ligne « Compilation R8 » ; une photo de cette page suffit.
 - [ ] Soir de match (équipe suivie qui joue dans les 3 h, clé API-Football) : ouvrir ADI TV sur l'accueil, l'encart « Soir de match » apparaît et la télécommande reste réactive (pas de fermeture), même juste après l'ouverture.
 
+## Logos des chaînes
+- [ ] En direct, Guide TV, rangée Sport en direct : les chaînes ont leur logo (sinon le nom en grand).
+- [ ] Logos absents : Réglages → Application → « Vérifier les logos », photographier le résultat (nombre de logos, essai par serveur).
+
 ## Catalogue
 - [ ] Films et séries présents (Réglages → Abonnement → Catalogue local : nombres d'éléments).
 - [ ] Top 10 films et séries affichés (clé TMDB), ouvrent la bonne fiche.

@@ -52,14 +52,15 @@ object LiveCatalog {
         val prefs = c.prefs.variantPrefs.first()
         val overrides = c.prefs.channelFamilyOverrides.first()
         val raw = c.db.catalog().allChannels(accountId)
-        val stamp = "$accountId|${raw.size}|${raw.firstOrNull()?.id}|${raw.lastOrNull()?.id}|${overrides.hashCode()}|${prefs.hashCode()}"
+        // Logos du guide compris : arrivés après le premier calcul (guide téléchargé plus tard), ils doivent apparaître.
+        val guideLogos = runCatching { c.db.live().epgIconCount(accountId) }.getOrDefault(0)
+        val stamp = "$accountId|${raw.size}|${raw.firstOrNull()?.id}|${raw.lastOrNull()?.id}|${overrides.hashCode()}|${prefs.hashCode()}|$guideLogos"
         cache?.takeIf { it.stamp == stamp }?.let { return it }
         lastBuildThread = Thread.currentThread()
         val names = c.db.catalog().categories(accountId, "LIVE").first().associate { it.id to it.name }
         // Logos : ceux du fournisseur, sinon ceux du guide TV (beaucoup de chaînes n'en ont pas chez le fournisseur).
-        val icons = runCatching { c.db.live().epgChannelsWithIcon(accountId) }.getOrDefault(emptyList()).associate { it.channelId to it.iconUrl }
-        val channels = raw.collapsed(prefs).map { it.first }.distinctBy { it.id }
-            .map { ch -> if (ch.imageUrl == null && ch.epgChannelId != null) icons[ch.epgChannelId]?.let { ch.copy(imageUrl = it) } ?: ch else ch }
+        val icons = guideIcons(c, accountId)
+        val channels = raw.collapsed(prefs).map { it.first }.distinctBy { it.id }.map { it.withGuideLogo(icons) }
         val placed = channels.map { ch ->
             val p = ChannelFamilies.place(ch.title, ch.categoryId?.let(names::get), ch.lang)
             val forced = overrides[ch.id]?.let { k -> Family.entries.firstOrNull { it.name == k } }
@@ -133,4 +134,19 @@ object LiveCatalog {
     suspend fun placed(c: AppContainer, accountId: String): List<Pair<CatalogCard, ChannelPlace>> = index(c, accountId).placed
 
     fun invalidate() { cache = null }
+
+    /** Logos du guide TV, par identifiant de chaîne du guide. */
+    private suspend fun guideIcons(c: AppContainer, accountId: String): Map<String, String> =
+        runCatching { c.db.live().epgChannelsWithIcon(accountId) }.getOrDefault(emptyList())
+            .mapNotNull { e -> e.iconUrl?.let { e.channelId to it } }.toMap()
+
+    private fun CatalogCard.withGuideLogo(icons: Map<String, String>): CatalogCard =
+        if (imageUrl == null && epgChannelId != null) icons[epgChannelId]?.let { copy(imageUrl = it) } ?: this else this
+
+    /** Chaînes sans logo du fournisseur : logo du guide TV s'il y en a un (Guide TV, rangée Sport en direct). */
+    suspend fun withGuideLogos(c: AppContainer, accountId: String, cards: List<CatalogCard>): List<CatalogCard> {
+        if (cards.none { it.imageUrl == null && it.epgChannelId != null }) return cards
+        val icons = guideIcons(c, accountId)
+        return if (icons.isEmpty()) cards else cards.map { it.withGuideLogo(icons) }
+    }
 }

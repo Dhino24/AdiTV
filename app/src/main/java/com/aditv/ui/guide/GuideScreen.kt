@@ -171,7 +171,7 @@ class GuideViewModel(private val c: AppContainer, private val accountId: String)
         }
         // « Toutes » : plafonné, les programmes de milliers de chaînes ne tiennent pas en mémoire sur la Stick.
         val all = raw.collapsed(prefs).map { it.first }
-        val channels = if (f.key == "all") all.take(ALL_MAX) else all
+        val channels = com.aditv.ui.live.LiveCatalog.withGuideLogos(c, accountId, if (f.key == "all") all.take(ALL_MAX) else all)
         val truncated = if (f.key == "all" && all.size > ALL_MAX) all.size else null
         val programmes = c.epg.programmesFor(accountId, channels.map { it.id to it.epgChannelId }, windowStart, windowStart + WINDOW)
         val cov = c.epg.coverage(accountId)

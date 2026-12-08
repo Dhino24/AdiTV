@@ -273,6 +273,8 @@ private fun AppSection(session: Session.Active) {
     BackupSection(session)
     SubHeading("Plantages")
     CrashSection()
+    SubHeading("Logos des chaînes")
+    LogoSection(session)
 }
 
 @Composable

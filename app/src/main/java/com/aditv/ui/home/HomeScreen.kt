@@ -242,7 +242,7 @@ class HomeViewModel(private val c: AppContainer, private val accountId: String) 
 
     // ---------- sport et Top 10 ----------
     val sportChannels: StateFlow<List<CatalogCard>> = dao.observeSyncStates(accountId).throttleLatest(3_000)
-        .mapLatest { c.sport.frenchSportChannels(accountId) }.flowOn(Dispatchers.Default)
+        .mapLatest { com.aditv.ui.live.LiveCatalog.withGuideLogos(c, accountId, c.sport.frenchSportChannels(accountId)) }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val matches: StateFlow<List<com.aditv.data.sport.UpcomingMatch>> = c.sport.matches
     val reminders = c.sport.upcomingReminders(accountId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

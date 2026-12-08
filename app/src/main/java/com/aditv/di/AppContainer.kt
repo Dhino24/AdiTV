@@ -81,7 +81,7 @@ class AppContainer(context: Context) {
     val recommendations = com.aditv.data.tmdb.RecommendationRepository(db, tmdbClient, { tmdbKey.get() != null })
     val playback = PlaybackController(context, http.streams)
     val engineStore = com.aditv.playback.engine.EngineStore(context)
-    val epg = com.aditv.data.epg.EpgRepository(db, http.providerApi, http.images)
+    val epg = com.aditv.data.epg.EpgRepository(db, http.providerApi, http.external)
     val reminders = com.aditv.data.sport.ReminderScheduler(context, db)
     val sport = com.aditv.data.sport.SportRepository(db, prefs, reminders)
     val backup by lazy { com.aditv.data.prefs.PrefsBackup(context, db, prefs, engineStore, sport) }
