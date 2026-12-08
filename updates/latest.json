@@ -1,15 +1,15 @@
 {
-  "versionCode": 60,
-  "versionName": "0.24.3",
-  "notes": "Logos des chaînes : beaucoup de fournisseurs les donnent en HTTP sur un autre serveur que le leur, et ADI TV les refusait. Ils sont maintenant chargés en HTTPS quand le serveur le permet, sinon en HTTP (jamais une adresse contenant vos accès). Les logos du guide TV complètent aussi le Guide TV et la rangée Sport en direct, et apparaissent dès que le guide est téléchargé. Nouveau : Réglages → Application → « Vérifier les logos ».",
+  "versionCode": 61,
+  "versionName": "0.24.4",
+  "notes": "Chaînes sénégalaises reclassées (En direct → Sénégal, et le zapping ↑/↓ dans le lecteur) : RTS d'abord (RTS 1, 2…), puis TFM, SEN TV, Walf TV, 7TV, puis les autres chaînes par ordre alphabétique.",
   "cube": {
-    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.3/ADITV-cube.apk",
-    "sha256": "6806e47b9750118fbdcaf5386adfb3e18f518bdfcd998e98e5544af5fb9a8018",
-    "size": 27383803
+    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.4/ADITV-cube.apk",
+    "sha256": "64bcbcd1cd439f7a392f67ea1774cefd0bd071dc0de191d4641839b61b323b1f",
+    "size": 27384331
   },
   "stick": {
-    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.3/ADITV-stick.apk",
-    "sha256": "c1a646184cbbb43654260bb557e5a44002134181a81baa9e5aeecdca5390c6c6",
-    "size": 24774067
+    "url": "https://github.com/dhino24/aditv/releases/download/v0.24.4/ADITV-stick.apk",
+    "sha256": "f6885a7e3ddb8e6cc4e3b7636272f598f846c8332209ac570da70f57dc1f059c",
+    "size": 24774707
   }
 }
