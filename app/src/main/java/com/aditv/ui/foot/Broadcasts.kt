@@ -8,6 +8,8 @@ import com.aditv.data.live.ChannelPlace
 import com.aditv.data.live.Family
 import com.aditv.di.AppContainer
 import com.aditv.ui.live.LiveCatalog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Chaîne de l'abonnement qui diffuse un match : trouvée dans le guide, ou diffuseur habituel de la compétition. */
 data class Broadcast(val channel: CatalogCard, val name: String, val fromGuide: Boolean, val french: Boolean)
@@ -47,9 +49,12 @@ object Broadcasts {
     /**
      * Toutes les chaînes de tous les matchs en UN passage : chaînes, correspondances et guide lus une seule fois,
      * titres du guide normalisés une seule fois (avant : tout était refait pour chaque match → très lent sur la Stick).
+     * Toujours hors du fil de l'écran (appelé depuis l'accueil et le Multiplex).
      */
-    suspend fun findAll(c: AppContainer, accountId: String, fixtures: List<Fixture>): Map<Long, List<Broadcast>> {
-        if (fixtures.isEmpty()) return emptyMap()
+    suspend fun findAll(c: AppContainer, accountId: String, fixtures: List<Fixture>): Map<Long, List<Broadcast>> =
+        if (fixtures.isEmpty()) emptyMap() else withContext(Dispatchers.Default) { compute(c, accountId, fixtures) }
+
+    private suspend fun compute(c: AppContainer, accountId: String, fixtures: List<Fixture>): Map<Long, List<Broadcast>> {
         val placed = LiveCatalog.placed(c, accountId)
         val mappings = c.db.live().mappings(accountId).associate { it.itemId to it.epgChannelId }
         val byEpg = placed.groupBy { (ch, _) -> mappings[ch.id] ?: ch.epgChannelId }

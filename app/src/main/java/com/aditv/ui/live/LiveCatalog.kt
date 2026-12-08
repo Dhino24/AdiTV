@@ -6,7 +6,11 @@ import com.aditv.data.live.ChannelPlace
 import com.aditv.data.live.Family
 import com.aditv.data.variants.collapsed
 import com.aditv.di.AppContainer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 data class FamilyEntry(val key: String, val label: String, val count: Int)
 
@@ -14,8 +18,12 @@ data class FamilyEntry(val key: String, val label: String, val count: Int)
 data class ChampionsMatch(val title: String, val startUtc: Long, val endUtc: Long, val channel: CatalogCard)
 
 /**
- * Chaînes du Direct rangées par famille et par diffuseur (France et Sénégal d'abord). Calcul en arrière-plan,
- * mémorisé tant que la liste des chaînes et les corrections manuelles ne changent pas.
+ * Chaînes du Direct rangées par famille et par diffuseur (France et Sénégal d'abord), mémorisées tant que la liste
+ * des chaînes et les corrections manuelles ne changent pas.
+ *
+ * Toujours calculé HORS du fil de l'écran, quel que soit l'appelant : ranger des milliers de chaînes (expressions
+ * régulières sur chaque nom) prend plusieurs secondes sur la Stick. Appelé depuis l'écran (encart « Soir de match »
+ * de l'accueil), ce calcul figeait l'interface et Fire OS fermait ADI TV (rapport du 08/12, Dakar).
  */
 object LiveCatalog {
     const val FAV = "fav"
@@ -23,21 +31,30 @@ object LiveCatalog {
     const val CANAL = "canal"
     private class Index(val stamp: String, val placed: List<Pair<CatalogCard, ChannelPlace>>)
     @Volatile private var cache: Index? = null
+    /** Un seul calcul à la fois : l'accueil, FootAdi et le Direct peuvent le demander en même temps. */
+    private val building = Mutex()
+    /** Fil du dernier calcul complet (test de non-régression : jamais celui de l'écran). */
+    @Volatile internal var lastBuildThread: Thread? = null
 
     /** Ordre des diffuseurs dans chaque famille (les autres suivent, par ordre alphabétique). */
     private val priority = listOf(
         "beIN SPORTS", "Canal+", "RMC Sport", "Eurosport", "L'Équipe", "Canal+ Afrique", "New World TV",
         "Groupe TF1", "France Télévisions", "Groupe M6", "OCS", "Ciné+", "BFM", "RMC", "RTS",
     )
+    /** « Live » dans le nom (Canal+ Live passent après les Canal+ Sport). */
+    private val liveWord = Regex("(?i)live")
     /** Pays du reste du monde : francophones d'abord. */
     private val countryOrder = listOf("Belgique", "Suisse", "Canada", "Maroc", "Algérie", "Tunisie")
 
-    private suspend fun index(c: AppContainer, accountId: String): Index {
+    private suspend fun index(c: AppContainer, accountId: String): Index = withContext(Dispatchers.Default) { building.withLock { build(c, accountId) } }
+
+    private suspend fun build(c: AppContainer, accountId: String): Index {
         val prefs = c.prefs.variantPrefs.first()
         val overrides = c.prefs.channelFamilyOverrides.first()
         val raw = c.db.catalog().allChannels(accountId)
         val stamp = "$accountId|${raw.size}|${raw.firstOrNull()?.id}|${raw.lastOrNull()?.id}|${overrides.hashCode()}|${prefs.hashCode()}"
         cache?.takeIf { it.stamp == stamp }?.let { return it }
+        lastBuildThread = Thread.currentThread()
         val names = c.db.catalog().categories(accountId, "LIVE").first().associate { it.id to it.name }
         // Logos : ceux du fournisseur, sinon ceux du guide TV (beaucoup de chaînes n'en ont pas chez le fournisseur).
         val icons = runCatching { c.db.live().epgChannelsWithIcon(accountId) }.getOrDefault(emptyList()).associate { it.channelId to it.iconUrl }
@@ -63,12 +80,12 @@ object LiveCatalog {
         ),
     )
 
-    suspend fun families(c: AppContainer, accountId: String): List<FamilyEntry> {
+    suspend fun families(c: AppContainer, accountId: String): List<FamilyEntry> = withContext(Dispatchers.Default) {
         val idx = index(c, accountId)
         val favCount = c.db.live().favoriteIds(com.aditv.data.profile.Profiles.key(accountId)).first().size
         val counts = idx.placed.groupingBy { it.second.family }.eachCount()
         val ucl = idx.placed.count { it.second.ucl && it.second.family != Family.MONDE }
-        return buildList {
+        buildList {
             if (favCount > 0) add(FamilyEntry(FAV, "★ Favoris", favCount))
             add(FamilyEntry(UCL, "Ligue des champions", ucl))
             val canal = idx.placed.count { ChannelFamilies.isCanalSport(it.first.title) }
@@ -78,9 +95,9 @@ object LiveCatalog {
     }
 
     /** Chaînes d'une famille, rangées ; le diffuseur sert d'intertitre. */
-    suspend fun channels(c: AppContainer, accountId: String, key: String): List<Pair<CatalogCard, ChannelPlace>> {
+    suspend fun channels(c: AppContainer, accountId: String, key: String): List<Pair<CatalogCard, ChannelPlace>> = withContext(Dispatchers.Default) {
         val idx = index(c, accountId)
-        return when {
+        when {
             key == FAV -> {
                 val favs = c.db.live().favoriteIds(com.aditv.data.profile.Profiles.key(accountId)).first().toSet()
                 sorted(idx.placed.filter { it.first.id in favs })
@@ -91,21 +108,21 @@ object LiveCatalog {
             // Canal+ sport (dont les Canal+ Live) : France métropolitaine d'abord, puis outre-mer et Afrique ; numéros dans l'ordre.
             key == CANAL -> idx.placed.filter { ChannelFamilies.isCanalSport(it.first.title) }
                 .sortedWith(compareBy({ if (it.second.french && it.second.family != Family.MONDE && it.second.family != Family.AFRIQUE) 0 else 1 },
-                    { if (Regex("(?i)live").containsMatchIn(it.first.title)) 1 else 0 }, { it.second.number }, { it.first.title.lowercase() }))
+                    { if (liveWord.containsMatchIn(it.first.title)) 1 else 0 }, { it.second.number }, { it.first.title.lowercase() }))
             key.startsWith("fam:") -> sorted(idx.placed.filter { it.second.family.name == key.removePrefix("fam:") })
             else -> sorted(idx.placed)
         }
     }
 
     /** Matchs de Ligue des champions des 8 prochains jours (et en cours), chacun sur sa meilleure chaîne. */
-    suspend fun championsMatches(c: AppContainer, accountId: String): List<ChampionsMatch> {
+    suspend fun championsMatches(c: AppContainer, accountId: String): List<ChampionsMatch> = withContext(Dispatchers.Default) {
         val idx = index(c, accountId)
         val now = System.currentTimeMillis()
         val progs = c.db.live().championsProgrammes(accountId, now, now + 8 * 86_400_000L)
             .filter { ChannelFamilies.isChampionsLeague(it.title, it.category) }
         val mappings = c.db.live().mappings(accountId).associate { it.itemId to it.epgChannelId }
         val byEpg = idx.placed.groupBy { (ch, _) -> mappings[ch.id] ?: ch.epgChannelId }
-        return progs.mapNotNull { p ->
+        progs.mapNotNull { p ->
             val best = byEpg[p.channelId].orEmpty().minWithOrNull(compareBy({ if (it.second.french) 0 else 1 }, { if (it.second.family == Family.MONDE) 1 else 0 }))
                 ?: return@mapNotNull null
             ChampionsMatch(p.title, p.startUtc, p.endUtc, best.first)

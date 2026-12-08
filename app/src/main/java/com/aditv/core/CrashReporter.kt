@@ -37,6 +37,18 @@ object CrashReporter {
     private val url = Regex("""(?i)\b(?:https?|rtmp|rtsp|udp)://\S+""")
     fun clean(s: String): String = Redactor.redact(url.replace(s, "<adresse masquée>"))
 
+    /**
+     * Versions optimisées (R8) : chaque ligne « at » porte « r8-map-id-<64 caractères> », trop long pour une photo.
+     * Remplacé par une seule ligne « Compilation R8 : <12 premiers caractères> » qui suffit à retrouver la correspondance
+     * (recompiler la même version donne le même identifiant).
+     */
+    const val BUILD_LINE = "Compilation R8 : "
+    private val r8Id = Regex("""r8-map-id-([0-9a-f]{12})[0-9a-f]*""")
+    internal fun compactFrames(body: String): String {
+        val id = r8Id.find(body)?.groupValues?.get(1) ?: return body
+        return "$BUILD_LINE$id\n" + r8Id.replace(body, "")
+    }
+
     fun install(context: Context) {
         appContext = context.applicationContext
         dir = File(context.filesDir, "crash").apply { mkdirs() }
@@ -120,7 +132,7 @@ object CrashReporter {
                 if (mainTick < sent) {
                     if (!reported) {
                         reported = true
-                        val stack = Looper.getMainLooper().thread.stackTrace.take(40).joinToString("\n") { "  at $it" }
+                        val stack = Looper.getMainLooper().thread.stackTrace.take(80).joinToString("\n") { "  at $it" }
                         runCatching { File(dir, "watchdog.txt").writeText("${time.format(Date())} — interface bloquée depuis plus de 5 s\n$stack") }
                         event("Interface bloquée plus de 5 s")
                     }
@@ -166,7 +178,7 @@ object CrashReporter {
 
     private fun write(title: String, body: String) = runCatching {
         val f = File(dir, "crash-${System.currentTimeMillis()}.txt")
-        f.writeText("${time.format(Date())} — $title\n\n${clean(body)}")
+        f.writeText("${time.format(Date())} — $title\n\n${compactFrames(clean(body))}")
         reportFiles().drop(MAX_REPORTS).forEach { it.delete() }
     }
 

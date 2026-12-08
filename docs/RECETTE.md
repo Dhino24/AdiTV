@@ -18,6 +18,8 @@
 ## Plantages
 - [ ] Après une fermeture inattendue : Réglages → Application → Plantages → choisir le rapport (« Afficher sur la TV ») et photographier les pages, ou « Voir sur mon téléphone (QR code) » et copier le texte.
 - [ ] Noter ce qui se passait (écran, chaîne ou film, moteur VLC/Media3, Turbo, durée depuis l'ouverture).
+- [ ] Écran figé (version 0.24.2 et suivantes) : la page « Résumé » montre « Écran bloqué dans : » et la ligne « Compilation R8 » ; une photo de cette page suffit.
+- [ ] Soir de match (équipe suivie qui joue dans les 3 h, clé API-Football) : ouvrir ADI TV sur l'accueil, l'encart « Soir de match » apparaît et la télécommande reste réactive (pas de fermeture), même juste après l'ouverture.
 
 ## Catalogue
 - [ ] Films et séries présents (Réglages → Abonnement → Catalogue local : nombres d'éléments).

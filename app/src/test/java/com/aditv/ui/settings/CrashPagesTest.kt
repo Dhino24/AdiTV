@@ -68,4 +68,51 @@ Journal système d'ADI TV :
         assertTrue(sum.any { it.contains("has died") })
         assertTrue(sum.any { it.contains("Lecture direct · VLC") })
     }
+
+    /** Rapport réel du 08/12 (Stick, Dakar) : écran figé ; la pile du fil de l'écran doit être sur la page Résumé. */
+    @Test fun frozenScreenSummaryShowsWhereItWasBlocked() {
+        val id = "7abccf67e5da154c82d6d433a1865c865bcbe90d30a077e7021eb5829ddf3e36"
+        val body = """ADI TV était à l'écran et s'est fermée sans erreur Java : blocage de l'interface (Fire OS ferme une appli figée).
+
+Interface bloquée avant la fermeture :
+08/12 16:21:15 — interface bloquée depuis plus de 5 s
+  at java.util.regex.Matcher.findNextImpl(Native Method)
+  at java.util.regex.Matcher.find(Matcher.java:437)
+  at java.util.regex.Matcher.replaceAll(Matcher.java:699)
+  at nd3.f(r8-map-id-$id:10)
+  at c00.a(r8-map-id-$id:22)
+  at u52.d(r8-map-id-$id:786)
+  at s52.s(r8-map-id-$id:13)
+  at yo.g(r8-map-id-$id:8)
+  at gq0.run(r8-map-id-$id:104)
+  at lb.M(r8-map-id-$id:24)
+  at kb.run(r8-map-id-$id:3)
+  at android.os.Handler.handleCallback(Handler.java:751)
+  at android.os.Handler.dispatchMessage(Handler.java:95)
+  at android.os.Looper.loop(Looper.java:154)
+  at android.app.ActivityThread.main(ActivityThread.java:6202)
+  at java.lang.reflect.Method.invoke(Native Method)
+  at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:801)
+
+Dernier état connu :
+Relevé du 08/12 16:21:17
+ADI TV 0.24.1-rapide · Amazon AFTMM · Android 7.1.2 (API 25)
+Mémoire Java : 29 / 192 Mo · système libre : 483 Mo
+Derniers événements :
+  08/12 16:21:02  Écran : home
+  08/12 16:21:15  Interface bloquée plus de 5 s
+"""
+        val text = "08/12 16:21:24 — Fermeture inattendue sans erreur Java\n\n" + CrashReporter.compactFrames(body)
+        assertTrue("identifiant R8 raccourci : $text", !text.contains("r8-map-id") && text.contains("at c00.a(:22)"))
+        val sum = CrashPages.summary(text)
+        assertTrue("version compilée : $sum", sum.contains(CrashReporter.BUILD_LINE + "7abccf67e5da"))
+        val at = sum.indexOf("Écran bloqué dans :")
+        assertTrue("pile bloquée sur le résumé : $sum", at > 0)
+        assertTrue(sum[at + 1].contains("Matcher.findNextImpl"))
+        assertTrue(sum.any { it.trim() == "at u52.d(:786)" })
+        assertTrue("sans la boucle de messages d'Android : $sum", sum.none { it.contains("Looper.loop") || it.contains("ZygoteInit") })
+        // Tout le résumé tient sur une page de la Stick (≈ 24 lignes).
+        assertTrue("résumé trop long : ${sum.size} lignes", sum.size <= 34)
+        assertEquals("Résumé", CrashPages.pages(text, 120, 40).first().first)
+    }
 }

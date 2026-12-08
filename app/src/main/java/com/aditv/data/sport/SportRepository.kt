@@ -8,12 +8,14 @@ import com.aditv.data.db.ReminderEntity
 import com.aditv.data.prefs.AppPrefs
 import com.aditv.data.variants.VariantRanking
 import com.aditv.data.variants.collapsed
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Match trouvé dans le guide pour une équipe ou une compétition suivie. */
 data class UpcomingMatch(
@@ -66,7 +68,7 @@ class SportRepository(
 
     /** Cherche dans le guide (−3 h → +7 j) les programmes des équipes suivies, puis met à jour les rappels automatiques. */
     suspend fun refresh(accountId: String): List<UpcomingMatch> = mutex.withLock {
-        val found = runCatching { scan(accountId) }.onFailure { AppLog.w("Recherche des matchs impossible", it) }.getOrDefault(emptyList())
+        val found = runCatching { withContext(Dispatchers.Default) { scan(accountId) } }.onFailure { AppLog.w("Recherche des matchs impossible", it) }.getOrDefault(emptyList())
         _matches.value = found
         runCatching { syncAutoReminders(accountId, found) }.onFailure { AppLog.w("Rappels automatiques non mis à jour", it) }
         found
@@ -171,11 +173,11 @@ class SportRepository(
         scheduler?.cancel(id)
     }
 
-    /** Chaînes de sport françaises du bouquet : catégorie ou nom de sport, langue/pays français ; une carte par chaîne. */
-    suspend fun frenchSportChannels(accountId: String): List<CatalogCard> {
+    /** Chaînes de sport françaises du bouquet : catégorie ou nom de sport, langue/pays français ; une carte par chaîne (hors du fil de l'écran). */
+    suspend fun frenchSportChannels(accountId: String): List<CatalogCard> = withContext(Dispatchers.Default) {
         val catNames = db.catalog().categories(accountId, "LIVE").first().associate { it.id to it.name }
         val variantPrefs = prefs.variantPrefs.first()
-        return db.catalog().allChannels(accountId)
+        db.catalog().allChannels(accountId)
             .filter { c ->
                 val cat = c.categoryId?.let(catNames::get)
                 val french = c.lang == "fr" || (cat != null && FRENCH_CATEGORY.containsMatchIn(cat))

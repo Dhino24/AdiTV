@@ -37,6 +37,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aditv.ui.theme.Aditv
+import com.aditv.core.CrashReporter
 import com.aditv.ui.theme.Outfit
 
 /**
@@ -49,6 +50,8 @@ internal object CrashPages {
     private val version = Regex("""^ADI TV \d+\.\d+""")
     private val error = Regex("""^(Caused by: )?[\w.$]+(Exception|Error)\b""")
     private val system = Regex("""(?i)sigsegv|sigabrt|fatal signal|lowmemorykiller|\blmk\b|killing|has died|outofmemory|anr in|interface bloquée""")
+    /** Lignes du système Android sans intérêt pour trouver la cause (boucle de messages, démarrage du processus). */
+    private val framework = Regex("""^at (android\.os\.(Handler|Looper)|android\.app\.ActivityThread\.main|java\.lang\.reflect|com\.android\.internal\.os\.Zygote)""")
 
     /** Les lignes utiles d'abord : une seule photo suffit souvent. */
     fun summary(text: String): List<String> {
@@ -57,9 +60,18 @@ internal object CrashPages {
         all.firstOrNull()?.let { out += it }
         all.firstOrNull { version.containsMatchIn(it.trim()) }?.let { out += it.trim() }
         all.firstOrNull { it.trim().startsWith("Mémoire") }?.let { out += it.trim() }
+        all.firstOrNull { it.startsWith(CrashReporter.BUILD_LINE) }?.let { out += it }
         val errors = all.map { it.trim() }.filter { error.containsMatchIn(it) }.distinct().take(5)
         if (errors.isNotEmpty()) { out += ""; out += "Erreur :"; out += errors.map { "  $it" } }
-        val frames = all.map { it.trim() }.filter { it.startsWith("at com.aditv") }.distinct().take(8)
+        // Écran figé (Fire OS ferme alors l'appli) : où le fil de l'écran était bloqué, sur la même photo.
+        val blockedAt = all.indexOfFirst { it.startsWith("Interface bloquée avant la fermeture") }
+        val blocked = if (blockedAt < 0) emptyList() else all.drop(blockedAt + 1).dropWhile { !it.trim().startsWith("at ") }
+            .takeWhile { it.trim().startsWith("at ") }.map { it.trim() }.filterNot { framework.containsMatchIn(it) }.take(14)
+        if (blocked.isNotEmpty()) { out += ""; out += "Écran bloqué dans :"; out += blocked.map { "  $it" } }
+        // Version de test : noms en clair ; version « rapide » : noms raccourcis par R8 (traduits avec la ligne « Compilation »).
+        val inErrors = all.map { it.trim() }.dropWhile { !error.containsMatchIn(it) }.takeWhile { blockedAt < 0 || !it.startsWith("Interface bloquée") }
+        val frames = inErrors.filter { it.startsWith("at com.aditv") }.distinct().take(8)
+            .ifEmpty { inErrors.filter { it.startsWith("at ") && !framework.containsMatchIn(it) }.distinct().take(10) }
         if (frames.isNotEmpty()) { out += ""; out += "Dans ADI TV :"; out += frames.map { "  $it" } }
         val sys = all.filter { system.containsMatchIn(it) && !it.trim().startsWith("at ") }.map { it.trim() }.distinct().takeLast(6)
         if (sys.isNotEmpty()) { out += ""; out += "Système :"; out += sys.map { "  $it" } }
