@@ -176,6 +176,8 @@ Navigation dans le bloc titre :
 - L'aperçu montre le logo, l'horaire, la progression et « Ensuite », avec les boutons *Regarder*,
   *Ajouter aux favoris* et *Guide TV*.
 - ◀ depuis l'aperçu revient toujours sur la chaîne d'où vous venez.
+- **Sénégal (2.3.4)** : RTS (RTS 1, RTS 2…) en premier, puis TFM, SEN TV, Walf TV (Walfadjri), 7TV, puis les
+  autres chaînes par ordre alphabétique. Même ordre que sur le Fire TV (0.24.4).
 
 **Guide TV** : textes plus grands, horaires détachés de la première ligne, programme en cours bien visible. Les
 durées réelles des programmes sont conservées : un film de 2 h reste plus long qu'un journal de 20 min.

@@ -2,7 +2,7 @@
  * pour le moteur Chromium 63 des TV 2019. Aucune donnée du fournisseur n'est insérée comme HTML (textContent seulement). */
 'use strict';
 (function () {
-  var VERSION = '2.3.3';
+  var VERSION = '2.3.4';
   var ON_TV = typeof tizen !== 'undefined';
   var HAS_AV = typeof webapis !== 'undefined' && !!webapis.avplay;
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, BKSP: 8, PLAY: 415, PAUSE: 19, PLAYPAUSE: 10252,
@@ -1501,6 +1501,9 @@
     [/\b(france [2345]|franceinfo|france info|la1ere|1ere)\b/, 'France Télévisions'], [/\b(tf1|tmc|tfx|lci|tf1 series)/, 'Groupe TF1'],
     [/\b(m6|w9|6ter|paris premiere|teva|gulli)\b/, 'Groupe M6'], [/\bbfm/, 'BFM'], [/\brmc\b|\brmc (story|decouverte)/, 'RMC'], [/\brts\b/, 'RTS'], [/\bnew world|nwtv\b/, 'New World TV']];
   var PRIORITY = ['beIN SPORTS', 'Canal+', 'RMC Sport', 'Eurosport', "L'Équipe", 'Canal+ Afrique', 'New World TV', 'Groupe TF1', 'France Télévisions', 'Groupe M6', 'OCS', 'Ciné+', 'BFM', 'RMC', 'RTS'];
+  // Sénégal (demande d'Adama, comme Fire TV 0.24.4) : RTS (RTS 1, 2…), TFM, SEN TV, Walf TV (Walfadjri), 7TV, puis les autres par ordre alphabétique.
+  var SN_BROAD = [[/\brts ?\d*\b/, 'RTS'], [/\btfm\b/, 'TFM'], [/\bsen ?tv\b/, 'SEN TV'], [/\bwal ?f/, 'Walf TV'], [/\b(7 ?tv|seven ?tv)\b/, '7TV']];
+  var SN_ORDER = SN_BROAD.map(function (r) { return r[1]; });
   var CORDER = ['Belgique', 'Suisse', 'Canada', 'Maroc', 'Algérie', 'Tunisie'];
   function cleanCh(raw) { return String(raw || '').replace(CPREFIX, '').replace(CQUAL, '$1').replace(/\s{2,}/g, ' ').replace(/^[\s|\-:]+|[\s|\-:]+$/g, ''); }
   function qualityOf(raw) { var t = nrm(raw); return /\b(4k|uhd|2160)/.test(t) ? 4 : /\b(fhd|1080)/.test(t) ? 3 : /\b(hd|720)\b/.test(t) ? 2 : /\bsd\b/.test(t) ? 1 : 0; }
@@ -1516,7 +1519,8 @@
       : (RX.info.test(name) || RX.catInfo.test(cat)) ? 'INFO_FR' : (RX.kids.test(name) || RX.catKids.test(cat)) ? 'JEUNESSE_FR'
       : (RX.docs.test(name) || RX.catDocs.test(cat)) ? 'DOCS_FR' : 'DIVERTISSEMENT_FR';
     var text = name + ' ' + cat, b = null;
-    BROAD.some(function (r) { if (r[0].test(text)) { b = r[1]; return true; } return false; });
+    if (fam === 'SENEGAL') SN_BROAD.some(function (r) { if (r[0].test(name)) { b = r[1]; return true; } return false; });
+    if (!b) BROAD.some(function (r) { if (r[0].test(text)) { b = r[1]; return true; } return false; });
     if (!b) b = fam === 'MONDE' ? (country || 'Autres') : clean.replace(/\s*\d+\s*$/, '') || clean;
     var nm = clean.match(/(\d+)\s*$/);
     return { family: fam, broadcaster: b, number: nm ? parseInt(nm[1], 10) : 0, country: country, french: french, canal: RX.canalSport.test(nrm(raw)), clean: clean };
@@ -1550,7 +1554,8 @@
           var ca = pa.family === 'MONDE' ? (CORDER.indexOf(pa.country) < 0 ? 99 : CORDER.indexOf(pa.country)) : 0, cb = pb.family === 'MONDE' ? (CORDER.indexOf(pb.country) < 0 ? 99 : CORDER.indexOf(pb.country)) : 0;
           if (ca !== cb) return ca - cb;
           if (pa.family === 'MONDE' && pa.country !== pb.country) return String(pa.country || '~').localeCompare(String(pb.country || '~'));
-          var ia = PRIORITY.indexOf(pa.broadcaster), ib = PRIORITY.indexOf(pb.broadcaster); ia = ia < 0 ? 99 : ia; ib = ib < 0 ? 99 : ib;
+          var ia = (pa.family === 'SENEGAL' ? SN_ORDER : PRIORITY).indexOf(pa.broadcaster), ib = (pb.family === 'SENEGAL' ? SN_ORDER : PRIORITY).indexOf(pb.broadcaster);
+          ia = ia < 0 ? 99 : ia; ib = ib < 0 ? 99 : ib;
           if (ia !== ib) return ia - ib;
           if (pa.broadcaster !== pb.broadcaster) return pa.broadcaster.toLowerCase().localeCompare(pb.broadcaster.toLowerCase());
           if (pa.french !== pb.french) return pa.french ? -1 : 1;
