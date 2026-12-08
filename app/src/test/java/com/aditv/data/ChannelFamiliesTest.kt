@@ -32,6 +32,23 @@ class ChannelFamiliesTest {
         assertEquals(Family.SPORT_FR, fam("Eurosport 1", "France | Sport"))
     }
 
+    /** Demande d'Adama : dans « Sénégal », RTS puis TFM, SEN TV, Walf TV, 7TV, puis les autres par ordre alphabétique. */
+    @Test fun senegalOrder() {
+        val names = listOf("SN: 2STV", "SN: 7TV", "SN: Walf TV", "SN: SEN TV HD", "SN: iTV", "SN: TFM", "SN: RTS 2", "SN: Dakaractu TV",
+            "SN: RTS 1 HD", "SN: Walfadjri", "SN: SENTV", "SN: 7 TV HD", "SN: TFM Religion", "SN: RTS 3")
+        val placed = names.mapIndexed { i, t -> com.aditv.data.db.CatalogCard("c$i", "LIVE", t, null, null, null) to ChannelFamilies.place(t, "SENEGAL", null) }
+        assertTrue(placed.all { it.second.family == Family.SENEGAL })
+        val order = com.aditv.ui.live.LiveCatalog.sorted(placed)
+        assertEquals(
+            listOf("RTS", "RTS", "RTS", "TFM", "TFM", "SEN TV", "SEN TV", "Walf TV", "Walf TV", "7TV", "7TV", "2STV", "Dakaractu TV", "iTV"),
+            order.map { it.second.broadcaster },
+        )
+        assertEquals(listOf("SN: RTS 1 HD", "SN: RTS 2", "SN: RTS 3"), order.take(3).map { it.first.title })
+        // Hors Sénégal, rien ne change : la RTS suisse reste dans « Autres pays ».
+        assertEquals(Family.MONDE, fam("CH| RTS Un"))
+        assertEquals("beIN SPORTS", ChannelFamilies.place("FR| beIN SPORTS 1", null, null).broadcaster)
+    }
+
     @Test fun broadcastersAndNumbers() {
         val p = ChannelFamilies.place("FR| beIN SPORTS 3 HD", null, null)
         assertEquals("beIN SPORTS", p.broadcaster); assertEquals(3, p.number)

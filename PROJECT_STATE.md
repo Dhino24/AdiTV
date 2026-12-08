@@ -399,6 +399,9 @@ Recette sur la Stick (`docs/RECETTE.md`), puis corrections selon les retours d'A
 - Réglages → Application → « Logos des chaînes » (`LogoCheck`) : chaînes avec logo fournisseur (HTTP/HTTPS), logo du guide, sans logo ; essai réel sur 4 serveurs de logos (OK, passé en HTTPS, DNS, délai, HTTP xxx, réponse non image) ; compteurs `ImageStats` depuis l'ouverture. Noms de serveurs seulement, jamais d'adresse complète.
 - Tests : `ImageHttpTest` (6 : HTTPS utilisé s'il existe, un seul essai HTTPS par serveur, adresses avec accès jamais en HTTP, client réel, sources du guide toujours strictes, port 80 seulement), `LiveCatalogThreadTest.guideLogosArrivingLaterShowUp`. Testé en Robolectric uniquement.
 
+## 0.24.4
+- Famille « Sénégal » du Direct (et zapping ↑/↓, même liste) : ordre demandé par Adama — RTS (RTS 1, 2…), TFM, SEN TV, Walf TV (Walfadjri), 7TV, puis les autres par ordre alphabétique. `ChannelFamilies.senegalBroadcasters` (noms normalisés : « SENTV », « Walf Fadjri », « 7 TV ») donne le diffuseur des chaînes de la famille SENEGAL ; `LiveCatalog.sorted` range la famille selon `ChannelFamilies.SENEGAL_ORDER` (les autres familles gardent la liste `priority`). Test `ChannelFamiliesTest.senegalOrder`.
+
 ## ADI TV Samsung 1.0.0 (tizen/ADITV, appli web Tizen 5.0+)
 - Autonome : API Xtream en direct depuis la TV (XHR, accès `<access origin="*">`), lecteur AVPlay (repli `<video>` pour les tests navigateur), navigation spatiale à la télécommande (rangées mémorisées), JS ES2017 sans syntaxe récente (Chromium 63), CSS sans `gap` flex ni `aspect-ratio`.
 - Écrans : connexion (clavier TV), accueil (vedette, reprise, favoris, ajouts récents en cache 6 h), films/séries par catégorie (pagination 140), fiches, saisons/épisodes (épisode suivant), direct (catégories → chaînes → aperçu + programme, favoris), recherche, Ma liste, réglages (santé, format TS/HLS).

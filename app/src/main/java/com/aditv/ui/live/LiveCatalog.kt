@@ -69,11 +69,12 @@ object LiveCatalog {
         return Index(stamp, placed).also { cache = it }
     }
 
-    private fun sorted(list: List<Pair<CatalogCard, ChannelPlace>>): List<Pair<CatalogCard, ChannelPlace>> = list.sortedWith(
+    internal fun sorted(list: List<Pair<CatalogCard, ChannelPlace>>): List<Pair<CatalogCard, ChannelPlace>> = list.sortedWith(
         compareBy<Pair<CatalogCard, ChannelPlace>>(
             { if (it.second.family == Family.MONDE) countryOrder.indexOf(it.second.country).let { i -> if (i < 0) 99 else i } else 0 },
             { if (it.second.family == Family.MONDE) it.second.country ?: "~" else "" },
-            { priority.indexOf(it.second.broadcaster).let { i -> if (i < 0) 99 else i } },
+            // Sénégal : RTS, TFM, SEN TV, Walf TV, 7TV d'abord (demande d'Adama) ; ailleurs, les diffuseurs prioritaires.
+            { (if (it.second.family == Family.SENEGAL) ChannelFamilies.SENEGAL_ORDER else priority).indexOf(it.second.broadcaster).let { i -> if (i < 0) 99 else i } },
             { it.second.broadcaster.lowercase() },
             { if (it.second.french) 0 else 1 },
             { it.second.number },

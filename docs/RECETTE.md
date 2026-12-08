@@ -42,6 +42,7 @@
 ## Direct et guide
 - [ ] Couverture du guide affichée, temps d'actualisation noté : ………
 - [ ] Filtres Favoris / Sport / Toutes / catégories ; repère « maintenant ».
+- [ ] En direct → Sénégal : RTS en premier, puis TFM, SEN TV, Walf TV, 7TV, puis les autres ; ↑/↓ dans le lecteur suit cet ordre.
 
 ## Lecture
 - [ ] Film, épisode, chaîne lus ; reprise à la bonne position.

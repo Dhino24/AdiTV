@@ -104,11 +104,26 @@ object ChannelFamilies {
             docsNames.containsMatchIn(name) || catDocs.containsMatchIn(cat) -> Family.DOCS_FR
             else -> Family.DIVERTISSEMENT_FR
         }
-        val broadcaster = broadcasters.firstOrNull { (r, _) -> r.containsMatchIn(text) }?.second
+        val broadcaster = (if (family == Family.SENEGAL) senegalBroadcasters.firstOrNull { (r, _) -> r.containsMatchIn(name) }?.second else null)
+            ?: broadcasters.firstOrNull { (r, _) -> r.containsMatchIn(text) }?.second
             ?: if (family == Family.MONDE) (country ?: "Autres") else clean.replace(trailingNumber, "").ifBlank { clean }
         val number = endNumber.find(clean)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         return ChannelPlace(family, broadcaster, number, country, french, uclBroadcasters.containsMatchIn(name))
     }
+
+    /**
+     * Chaînes sénégalaises dans l'ordre voulu par Adama : RTS (RTS 1, 2…), TFM, SEN TV, Walf TV (Walfadjri), 7TV,
+     * puis les autres par ordre alphabétique. Noms reconnus sans accents ni majuscules (« SENTV », « Walf Fadjri », « 7 TV »).
+     */
+    private val senegalBroadcasters = listOf(
+        Regex("""\brts ?\d*\b""") to "RTS",
+        Regex("""\btfm\b""") to "TFM",
+        Regex("""\bsen ?tv\b""") to "SEN TV",
+        Regex("""\bwal ?f""") to "Walf TV",
+        Regex("""\b(7 ?tv|seven ?tv)\b""") to "7TV",
+    )
+    /** Ordre des diffuseurs dans la famille Sénégal (les autres suivent, par ordre alphabétique). */
+    val SENEGAL_ORDER: List<String> = senegalBroadcasters.map { it.second }
 
     /** Canal+ qui diffuse du sport : Canal+ Sport, Foot, Sport 360, Premier League, les « Canal+ Live », versions outre-mer. */
     private val canalSport = Regex("""(canal\+?|\bc\+) ?(sport|foot|live|premier|formula|f1|motogp|moto|rugby|top 14|golf|euro|ligue|champions|360)""")

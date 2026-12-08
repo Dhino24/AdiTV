@@ -142,6 +142,7 @@ Charte couleurs : `docs/ADI_TV_CHARTE_COULEURS.md` (noir bleuté profond, turquo
 ### En direct
 - **À gauche**, la liste des chaînes : logo, nom, programme en cours, barre d'avancement, étoile de favori.
 - **Filtres** : Favoris, Sport, Toutes, catégories du fournisseur.
+- **Familles** (France et Sénégal d'abord) : dans « Sénégal », RTS puis TFM, SEN TV, Walf TV, 7TV, puis les autres par ordre alphabétique (même ordre pour ↑/↓ dans le lecteur).
   - Le dernier filtre choisi est mémorisé.
   - « Toutes » n'est jamais choisi à l'ouverture, et il est plafonné (200 chaînes sur la Stick, 600 sur le Cube).
 - **À droite**, l'aperçu : chaîne | programme, horaires, progression, « À suivre », description. Boutons **Regarder**, **Guide TV**, **Ajouter aux favoris**.
